@@ -6,7 +6,11 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[],
+<<<<<<< HEAD
     hiddenimports=[],
+=======
+    hiddenimports=['simulation', 'Statswindow', 'createstars'],
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

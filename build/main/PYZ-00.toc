@@ -1,4 +1,9 @@
+<<<<<<< HEAD
 ('/Users/adityaanand/Downloads/Physics-Simulator-main/Physics-Simulator/build/main/PYZ-00.pyz',
+=======
+('/Users/adityaanand/Desktop/Python Projects/Physics '
+ 'Simulator/build/main/PYZ-00.pyz',
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
  [('OpenGL',
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/site-packages/OpenGL/__init__.py',
    'PYMODULE'),
@@ -855,7 +860,12 @@
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/site-packages/PIL/features.py',
    'PYMODULE'),
   ('Statswindow',
+<<<<<<< HEAD
    '/Users/adityaanand/Downloads/Physics-Simulator-main/Physics-Simulator/Statswindow.py',
+=======
+   '/Users/adityaanand/Desktop/Python Projects/Physics '
+   'Simulator/Statswindow.py',
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
    'PYMODULE'),
   ('__future__',
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/__future__.py',
@@ -1122,7 +1132,12 @@
    'PYMODULE'),
   ('copy', '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/copy.py', 'PYMODULE'),
   ('createstars',
+<<<<<<< HEAD
    '/Users/adityaanand/Downloads/Physics-Simulator-main/Physics-Simulator/createstars.py',
+=======
+   '/Users/adityaanand/Desktop/Python Projects/Physics '
+   'Simulator/createstars.py',
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
    'PYMODULE'),
   ('csv', '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/csv.py', 'PYMODULE'),
   ('ctypes',
@@ -2366,7 +2381,12 @@
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/random.py',
    'PYMODULE'),
   ('readspheres',
+<<<<<<< HEAD
    '/Users/adityaanand/Downloads/Physics-Simulator-main/Physics-Simulator/readspheres.py',
+=======
+   '/Users/adityaanand/Desktop/Python Projects/Physics '
+   'Simulator/readspheres.py',
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
    'PYMODULE'),
   ('rlcompleter',
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/rlcompleter.py',
@@ -2390,7 +2410,11 @@
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/signal.py',
    'PYMODULE'),
   ('simulation',
+<<<<<<< HEAD
    '/Users/adityaanand/Downloads/Physics-Simulator-main/Physics-Simulator/simulation.py',
+=======
+   '/Users/adityaanand/Desktop/Python Projects/Physics Simulator/simulation.py',
+>>>>>>> 82188a8 (Making sure the repo is up-to-date)
    'PYMODULE'),
   ('six',
    '/opt/anaconda3/envs/PhysicsSim/lib/python3.14/site-packages/six.py',

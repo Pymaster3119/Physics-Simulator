@@ -4,6 +4,13 @@ import tkinter as tk
 import os
 import sys
 
+if getattr(sys, 'frozen', False):
+    application_path = os.path.dirname(sys.executable)
+else:
+    application_path = os.path.dirname(os.path.abspath(__file__))
+
+os.chdir(application_path)
+
 
 def simworker():
     import simulation
@@ -104,9 +111,5 @@ def load_file_selector():
 
 
 if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    scriptdir = os.path.dirname(sys.executable)
-    print(scriptdir)
-    os.chdir(scriptdir)
     load_file_selector()
     

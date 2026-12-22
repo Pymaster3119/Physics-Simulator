@@ -7,6 +7,8 @@ import readspheres
 import re
 import tkinter
 import time
+import ctypes
+import ctypes.util
 
 
 SCREEN_SIZE = (500, 500)
