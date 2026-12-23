@@ -45,7 +45,7 @@ jobs:
 
       - name: Build Executable
         run: |
-          pyinstaller --onefile main.py
+          pyinstaller --onefile main.py --collect-all wgpu
         working-directory: .
 
       - name: Prepare assets
@@ -57,6 +57,7 @@ jobs:
           cp -r Scenarios/ release/${{ matrix.platform.name }}/Scenarios
           cp fragment.txt release/${{ matrix.platform.name }}/
           cp vertex.txt release/${{ matrix.platform.name }}/
+          cp collisionshader.txt release/${{ matrix.platform.name }}/
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
