@@ -36,7 +36,7 @@ jobs:
     - name: Install Python Dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pyinstaller pyopengl wgpu pygame
+        pip install pyinstaller pyopengl wgpu pygame matplotlib
 
     # Step 5: Run PyInstaller with hidden imports for your worker modules
     - name: Build Executable with PyInstaller

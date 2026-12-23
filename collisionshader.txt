@@ -1,0 +1,60 @@
+struct Star {
+    pos: vec3<f32>,
+    radius: f32,
+    vel: vec3<f32>,
+    mass: f32,
+}
+
+struct Collision {
+    index1: u32,
+    time: f32,
+    index2: u32,
+}
+
+@group(0) @binding(0) var<uniform> numParticles: u32;
+@group(0) @binding(1) var<uniform> deltaTime: f32;
+@group(0) @binding(2) var<storage, read> starsIn: array<Star>;
+@group(0) @binding(3) var<storage, read_write> collisionsOut: array<Collision>;
+@group(0) @binding(4) var<storage, read_write> collisionsCount: atomic<u32>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
+{
+    let i = global_id.x;
+    if (i >= numParticles) { return; }
+    let star1 = starsIn[i];
+
+    for (var j:u32 = 0u; j < numParticles; j = j + 1u)
+    {
+        if (i == j) {continue;}
+        let star2 = starsIn[j];
+        var deltapos:vec3<f32> = star1.pos - star2.pos;
+        var deltavel:vec3<f32> = star1.vel - star2.vel;
+        var rdiff:f32 = star2.radius + star1.radius;
+        
+        var discriminant:f32 = (deltapos.x*deltavel.x + deltapos.y*deltavel.y + deltapos.z*deltavel.z) * (deltapos.x*deltavel.x + deltapos.y*deltavel.y + deltapos.z*deltavel.z);
+        discriminant = discriminant - (deltavel.x * deltavel.x + deltavel.y * deltavel.y + deltavel.z * deltavel.z)*(deltapos.x * deltapos.x + deltapos.y * deltapos.y + deltapos.z * deltapos.z - rdiff * rdiff);
+
+        if (discriminant >= 0.0){
+            var t1:f32 = -((deltapos.x*deltavel.x + deltapos.y*deltavel.y + deltapos.z*deltavel.z) + sqrt(discriminant))/(deltavel.x*deltavel.x +deltavel.y*deltavel.y + deltavel.z * deltavel.z); 
+            var t2:f32 = -((deltapos.x*deltavel.x + deltapos.y*deltavel.y + deltapos.z*deltavel.z) - sqrt(discriminant))/(deltavel.x*deltavel.x +deltavel.y*deltavel.y + deltavel.z * deltavel.z);
+            var t:f32 = 99999.0;
+
+            if (t1 >= -1e-5 && length(star1.pos + star1.vel * t1 - star2.pos - star2.vel * t1) <= rdiff + 1e-5)
+            {
+                t = t1;
+            }
+            else if (t2 >= -1e-5 && length(star1.pos + star1.vel * t2 - star2.pos - star2.vel * t2) <= rdiff + 1e-5)
+            {
+                t = t2;
+            }
+            if (t<=deltaTime)
+            {
+                let writeIdx = atomicAdd(&collisionsCount, 1u);
+
+                if (writeIdx < numParticles) {
+                    collisionsOut[writeIdx] = Collision(i, t, j);
+                }
+            }
+        }
+    }
+}
