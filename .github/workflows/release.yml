@@ -41,7 +41,7 @@ jobs:
       - name: Install PyInstaller
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install pyinstaller pyopengl wgpu pygame matplotlib
 
       - name: Build Executable
         run: |
