@@ -111,5 +111,6 @@ def load_file_selector():
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     load_file_selector()
     
