@@ -233,10 +233,9 @@ class Renderer:
         self.trackedV = self.pointsupdater.trackedV
         self.tmass = self.pointsupdater.tmass
         self.totaltime += self.referenceFrameDT
-        if self.tmass != 0 and self.tstartpostion is None:
+        if self.tstartpostion is None:
             self.tstartpostion = self.pointsupdater.tpos
-        if self.tmass != 0:
-            self.tspacetimediagram.append((np.linalg.norm(self.pointsupdater.tpos - self.tstartpostion) / LIGHTSPEED,self.totaltime))
+        self.tspacetimediagram.append((np.linalg.norm(self.pointsupdater.tpos - self.tstartpostion) / 299_792_458,self.totaltime))
         # for idx, i in enumerate(self.points):
         #     new_points.append(self.update_point(i, idx))
         self.points = new_points

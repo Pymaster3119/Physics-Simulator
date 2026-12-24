@@ -164,7 +164,6 @@ class PointsUpdater:
             y = stars[idx]["pos"][1].item()
             z = stars[idx]["pos"][2].item()
             vprimestr = f"({stars[idx]['vel'][0]},{stars[idx]['vel'][1]},{stars[idx]['vel'][2]})"
-            print(measuredvelocities)
             vxmeasured = measuredvelocities[idx][0].item()
             vymeasured = measuredvelocities[idx][1].item()
             vzmeasured = measuredvelocities[idx][2].item()
@@ -175,6 +174,6 @@ class PointsUpdater:
                 self.trackedV = np.linalg.norm(stars[idx]["vel"]).item()
                 self.tmass = mass
                 self.tpos = np.array([x,y,z])
-        
+                print(self.tpos)
         return starsout
         #endregion
