@@ -12,6 +12,7 @@ import ctypes
 import ctypes.util
 import wgpu
 import os
+import collisiondetection
 #endregion
 
 #region CONFIG
@@ -128,64 +129,8 @@ class Renderer:
             self.cameravelocity = [vx, vy, vz]
         else:
             raise Exception("One of the velocity strings is not correct: " + self.cameravelocity)
-
-        print(os.getcwd())
-        with open("collisionshader.txt", "r") as txt:
-            self.collisionshader = txt.read()
-            print(self.collisionshader)
-        self.star_dtype = np.dtype([
-            ("pos", "<f4", (3,)),
-            ("radius", "<f4"),
-            ("vel", "<f4", (3,)),
-            ("mass", "<f4"),
-        ])
-
-        self.collision_dtype = np.dtype([
-            ("index1", "<u4"),
-            ("time", "<f4"),
-            ("index2", "<u4"),
-        ])
-        self.adapter = wgpu.gpu.request_adapter_sync(power_preference="high-performance")
-        self.device = self.adapter.request_device_sync()
-        self.numParticlesBuf = self.device.create_buffer(
-            size = 16,
-            usage=wgpu.BufferUsage.UNIFORM | wgpu.BufferUsage.COPY_DST,
-        )
-        self.deltaTimeBuf = self.device.create_buffer(
-            size = 16,
-            usage=wgpu.BufferUsage.UNIFORM | wgpu.BufferUsage.COPY_DST,
-        )
-        self.stars_in_buf = self.device.create_buffer(
-            size = len(self.points) * self.star_dtype.itemsize,
-            usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_DST,
-        )
-        self.collisions_out_buf = self.device.create_buffer(
-            size = self.collision_dtype.itemsize * len(self.points) * len(self.points),
-            usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_SRC,
-        )
-        self.collisions_count_buf = self.device.create_buffer(
-            size=4,
-            usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_SRC | wgpu.BufferUsage.COPY_DST,
-        )
-        self.shader_module = self.device.create_shader_module(code=self.collisionshader)
-        self.pipeline = self.device.create_compute_pipeline(
-            layout="auto",
-            compute={"module": self.shader_module, "entry_point": "main"}
-        )
-        self.bind_group = self.device.create_bind_group(
-            layout=self.pipeline.get_bind_group_layout(0),
-            entries=[
-                {"binding": 0, "resource": {"buffer": self.numParticlesBuf}},
-                {"binding": 1, "resource": {"buffer": self.deltaTimeBuf}},
-                {"binding": 2, "resource": {"buffer": self.stars_in_buf}},
-                {"binding": 3, "resource": {"buffer": self.collisions_out_buf}},
-                {"binding": 4, "resource": {"buffer": self.collisions_count_buf}},
-            ]
-        )
-
-        self.device.queue.write_buffer(
-            self.numParticlesBuf, 0, np.array([len(self.points), 0, 0, 0], dtype=np.uint32)
-        )
+        self.collisioncomputeshader = collisiondetection.CollisionDetection(len(self.points))
+        
 
     def parseVelocities(self, str):
         match = re.match(r"^\(([^,]+),([^,]+),([^,]+)\)$", str)
@@ -196,37 +141,6 @@ class Renderer:
 
         return [float(vx), float(vy), float(vz)]
 
-    def check_for_collisions(self, point, ptidx):
-        x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = point
-        vx, vy, vz = self.parseVelocities(velocity.strip())
-        for idx, point2 in enumerate(self.points):
-            if point2 != point:
-                try:
-                    x2,y2,z2,r2,mass2,velocity2, force_controlled_by_keyboard2, tracked2, vxmeasured2, vymeasured2, vzmeasured2 = point2
-                    vx2, vy2, vz2 = self.parseVelocities(velocity2.strip())
-                    dx = x-x2
-                    dy = y-y2
-                    dz = z-z2
-                    dvx = vx-vx2
-                    dvy = vy-vy2
-                    dvz = vz-vz2
-                    rdiff = r2+r
-                    discriminant = (dx*dvx + dy*dvy + dz*dvz)**2 - (dvx**2 + dvy**2 + dvz**2)*(dx**2 + dy**2 + dz**2 - rdiff**2)
-                    if discriminant >= 0:
-                        t1 = -((dx*dvx + dy*dvy + dz*dvz) + math.sqrt(discriminant))/(dvx**2 + dvy**2 + dvz**2)
-                        t2 = -((dx*dvx + dy*dvy + dz*dvz) - math.sqrt(discriminant))/(dvx**2 + dvy**2 + dvz**2)
-                        t = 99999
-                        if t1 >= -1e-5 and abs(x+vx*t1 - x2-vx2*t1) <= rdiff + 1e-5 and  abs(y+vy*t1 - y2-vy2*t1) <= rdiff + 1e-5 and abs(z+vz*t1 - z2-vz2*t1) <= rdiff + 1e-5:
-                            t=t1
-                        if t2 >= -1e-5  and t2 < t and abs(x+vx*t2 - x2-vx2*t2) <= rdiff + 1e-5 and  abs(y+vy*t2 - y2-vy2*t2) <= rdiff + 1e-5 and abs(z+vz*t2 - z2-vz2*t2) <= rdiff + 1e-5:
-                            t=t2
-                        if t<self.referenceFrameDT:
-                            collisions.append([idx, t, ptidx, "standard"])
-                except:
-                    pass
-
-
-    
     def update_point(self, point, pindex):
         x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = point
         if tracked and self.tstartpostion is None:
@@ -311,43 +225,7 @@ class Renderer:
         self.referenceFrameDT = self.dT * gamma
 
         #Calculate future collisions
-        star_data = np.zeros(len(self.points), dtype = self.star_dtype)
-        for idx, i in enumerate(self.points):
-            x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
-            vx, vy, vz = self.parseVelocities(velocity.strip())
-            star_data[idx] = ([x,y,z], r, [vx,vy,vz], mass)
-        
-        self.device.queue.write_buffer(
-            self.deltaTimeBuf, 0, np.array([self.referenceFrameDT, 0.0, 0.0, 0.0], dtype=np.float32)
-        )
-        self.device.queue.write_buffer(self.stars_in_buf, 0, star_data)
-        self.device.queue.write_buffer(
-            self.collisions_count_buf, 0, np.array([0], dtype=np.uint32)  # Reset atomic counter to 0!
-        )
-        
-        command_encoder = self.device.create_command_encoder()
-        compute_pass = command_encoder.begin_compute_pass()
-        compute_pass.set_pipeline(self.pipeline)
-        compute_pass.set_bind_group(0, self.bind_group)
-        compute_pass.dispatch_workgroups(math.ceil(len(self.points) / 64))
-        compute_pass.end()
-        self.device.queue.submit([command_encoder.finish()])
-
-        count_bytes = self.device.queue.read_buffer(self.collisions_count_buf)
-        num_detected = int(np.frombuffer(count_bytes, dtype=np.uint32)[0])
-
-        print(f"Total collisions detected: {num_detected}")
-
-        if num_detected > 0:
-            read_count = num_detected
-            out_bytes = self.device.queue.read_buffer(
-                self.collisions_out_buf,
-                buffer_offset=0,
-                size=read_count * self.collision_dtype.itemsize,
-            )
-            collisions = np.frombuffer(out_bytes, dtype=self.collision_dtype)
-            for c in collisions:
-                print(f"Star {c['index1']} collided with Star {c['index2']} at t = {c['time']:.4f}s")
+        collisions = self.collisioncomputeshader.calculate_collisions(self.points, self.referenceFrameDT)
 
         new_points = []
         for idx, i in enumerate(self.points):
