@@ -116,14 +116,10 @@ class PointsUpdater:
         star_data = np.zeros(len(points), dtype = self.star_dtype)
         for idx, i in enumerate(points):
             x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
-            if tracked:
-                print(np.array(x, dtype=np.float64) - np.array(x, dtype=np.float32))
             vx, vy, vz = self.parseVelocities(velocity.strip())
             pos_64 = np.array([x, y, z], dtype=np.float64)
             pos_hi = pos_64.astype(np.float32)
             pos_lo = (pos_64 - pos_hi.astype(np.float64)).astype(np.float32)
-            if tracked:
-                print("INPUT pos_lo:", pos_lo, "type(x):", type(x))
             star_data[idx] = (pos_hi, r, pos_lo, mass, [vx, vy, vz], 0.0)
         #endregion
         #region Update Buffers
@@ -184,10 +180,6 @@ class PointsUpdater:
                 self.trackedV = np.linalg.norm(stars[idx]["vel"]).item()
                 self.tmass = mass
                 self.tpos = np.array([x,y,z])
-                print(self.tpos)
-                print(self.pointslength)
-                print("RAW GPU pos_hi:", stars[idx]["pos_hi"], "pos_lo:", stars[idx]["pos_lo"])
-                print("RAW GPU measuredVel:", measuredvelocities[idx])
 
         return starsout
         #endregion

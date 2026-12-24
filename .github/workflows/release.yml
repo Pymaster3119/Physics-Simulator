@@ -58,6 +58,7 @@ jobs:
           cp fragment.txt release/${{ matrix.platform.name }}/
           cp vertex.txt release/${{ matrix.platform.name }}/
           cp collisionshader.txt release/${{ matrix.platform.name }}/
+          cp updatepoint.txt release/${{ matrix.platform.name }}/
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
