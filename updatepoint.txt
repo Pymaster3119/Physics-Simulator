@@ -1,14 +1,31 @@
 struct Star {
-    pos: vec3<f32>,
+    pos_hi: vec3<f32>,
     radius: f32,
-    vel: vec3<f32>,
+    pos_low: vec3<f32>,
     mass: f32,
+    vel: vec3<f32>,
+    pad: f32,
 }
 
 struct Collision {
     index1: u32,
     time: f32,
     index2: u32,
+}
+
+fn two_sum_vec3(a: vec3<f32>, b: vec3<f32>, zero: vec3<f32>) -> array<vec3<f32>, 2> {
+    let s = a + b;
+    let a_prime = (s - b) + zero;
+    let b_prime = (s - a_prime) + zero;
+    let delta_a = a - a_prime;
+    let delta_b = b - b_prime;
+    let e = delta_a + delta_b;
+    return array<vec3<f32>, 2>(s, e);
+}
+
+fn add_ds_vec3(hi: vec3<f32>, lo: vec3<f32>, dx: vec3<f32>, zero: vec3<f32>) -> array<vec3<f32>, 2> {
+    
+    return array<vec3<f32>, 2> (hi, lo + dx);
 }
 
 @group(0) @binding(0) var<uniform> numParticles: u32;
@@ -36,7 +53,7 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
             t = collisions[j].time;
             collision = collisions[j];
         }
-    }
+    } 
 
     var v:f32 = length(star.vel);
     var dt:f32 = deltaTime * sqrt(1 - ((v * v) / (LIGHTSPEED * LIGHTSPEED)));
@@ -83,10 +100,9 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
 
         pos2 = pos2 + vprime * (deltaTime - t);
     }
-
-    pos2 = pos2 + star.pos;
-    starsOut[i] = Star(pos2, star.radius, vprime, star.mass);
-
-    let measuredvel:vec3<f32> = (pos2 - star.pos) / deltaTime;
+    let measuredvel:vec3<f32> = pos2 / deltaTime;
     measuredVelocities[i] = vec4(measuredvel.x, measuredvel.y, measuredvel.z, dt);
+    let zero_vec = vec3<f32>(deltaTime * 0.0);
+    let newpos = add_ds_vec3(star.pos_hi, star.pos_low, pos2, zero_vec);
+    starsOut[i] = Star(newpos[0], star.radius, newpos[1], star.mass, vprime, 0);
 }

@@ -228,6 +228,8 @@ class Renderer:
 
         #Calculate future collisions
         collisions = self.collisioncomputeshader.calculate_collisions(self.points, self.referenceFrameDT)
+        x = self.points[0][0]
+        print(np.array(x, dtype=np.float64) - np.array(x, dtype=np.float32))
         new_points = self.pointsupdater.updatePoints(self.points, self.referenceFrameDT, collisions)
         self.trackedDt = self.pointsupdater.trackedDt
         self.trackedV = self.pointsupdater.trackedV
@@ -236,6 +238,7 @@ class Renderer:
         if self.tstartpostion is None:
             self.tstartpostion = self.pointsupdater.tpos
         self.tspacetimediagram.append((np.linalg.norm(self.pointsupdater.tpos - self.tstartpostion) / 299_792_458,self.totaltime))
+        # new_points = []
         # for idx, i in enumerate(self.points):
         #     new_points.append(self.update_point(i, idx))
         self.points = new_points

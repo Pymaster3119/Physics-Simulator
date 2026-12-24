@@ -17,10 +17,12 @@ class PointsUpdater:
 
         #region Datatypes
         self.star_dtype = np.dtype([
-            ("pos", "<f4", (3,)),
+            ("pos_hi", "<f4", (3,)),
             ("radius", "<f4"),
-            ("vel", "<f4", (3,)),
+            ("pos_lo", "<f4", (3,)),
             ("mass", "<f4"),
+            ("vel", "<f4", (3,)),
+            ("_pad", "<f4"),
         ])
 
         self.collision_dtype = np.dtype([
@@ -114,8 +116,15 @@ class PointsUpdater:
         star_data = np.zeros(len(points), dtype = self.star_dtype)
         for idx, i in enumerate(points):
             x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
+            if tracked:
+                print(np.array(x, dtype=np.float64) - np.array(x, dtype=np.float32))
             vx, vy, vz = self.parseVelocities(velocity.strip())
-            star_data[idx] = ([x,y,z], r, [vx,vy,vz], mass)
+            pos_64 = np.array([x, y, z], dtype=np.float64)
+            pos_hi = pos_64.astype(np.float32)
+            pos_lo = (pos_64 - pos_hi.astype(np.float64)).astype(np.float32)
+            if tracked:
+                print("INPUT pos_lo:", pos_lo, "type(x):", type(x))
+            star_data[idx] = (pos_hi, r, pos_lo, mass, [vx, vy, vz], 0.0)
         #endregion
         #region Update Buffers
         self.device.queue.write_buffer(
@@ -160,9 +169,10 @@ class PointsUpdater:
         starsout = []
         for idx, i in enumerate(points):
             x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
-            x = stars[idx]["pos"][0].item()
-            y = stars[idx]["pos"][1].item()
-            z = stars[idx]["pos"][2].item()
+            pos_out = stars[idx]["pos_hi"].astype(np.float64) + stars[idx]["pos_lo"].astype(np.float64)
+            x = pos_out[0].item()
+            y = pos_out[1].item()
+            z = pos_out[2].item()
             vprimestr = f"({stars[idx]['vel'][0]},{stars[idx]['vel'][1]},{stars[idx]['vel'][2]})"
             vxmeasured = measuredvelocities[idx][0].item()
             vymeasured = measuredvelocities[idx][1].item()
@@ -175,5 +185,9 @@ class PointsUpdater:
                 self.tmass = mass
                 self.tpos = np.array([x,y,z])
                 print(self.tpos)
+                print(self.pointslength)
+                print("RAW GPU pos_hi:", stars[idx]["pos_hi"], "pos_lo:", stars[idx]["pos_lo"])
+                print("RAW GPU measuredVel:", measuredvelocities[idx])
+
         return starsout
         #endregion
