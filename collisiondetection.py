@@ -10,7 +10,6 @@ class CollisionDetection:
 
         with open("collisionshader.txt", "r") as txt:
             self.collisionshader = txt.read()
-            print(self.collisionshader)
 
         #region Datatypes
         self.star_dtype = np.dtype([
@@ -99,7 +98,7 @@ class CollisionDetection:
         )
         self.device.queue.write_buffer(self.stars_in_buf, 0, star_data)
         self.device.queue.write_buffer(
-            self.collisions_count_buf, 0, np.array([0], dtype=np.uint32)  # Reset atomic counter to 0!
+            self.collisions_count_buf, 0, np.array([0], dtype=np.uint32)
         )
         #endregion
         

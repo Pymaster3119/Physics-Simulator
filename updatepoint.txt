@@ -1,0 +1,92 @@
+struct Star {
+    pos: vec3<f32>,
+    radius: f32,
+    vel: vec3<f32>,
+    mass: f32,
+}
+
+struct Collision {
+    index1: u32,
+    time: f32,
+    index2: u32,
+}
+
+@group(0) @binding(0) var<uniform> numParticles: u32;
+@group(0) @binding(1) var<uniform> deltaTime: f32;
+@group(0) @binding(2) var<uniform> LIGHTSPEED: f32;
+@group(0) @binding(3) var<storage, read> starsIn: array<Star>;
+@group(0) @binding(4) var<storage, read> collisions: array<Collision>;
+@group(0) @binding(5) var<uniform> numCollisions: u32;
+@group(0) @binding(6) var<storage, read_write> starsOut: array<Star>;
+@group(0) @binding(7) var<storage, read_write> measuredVelocities: array<vec4<f32>>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
+{
+    let i = global_id.x;
+    if (i >= numParticles) { return; }
+    let star = starsIn[i];
+
+    var t:f32 = deltaTime;
+    var collision:Collision = Collision(0u, -1.0, 0u);
+
+    for (var j:u32 = 0u; j < numCollisions; j = j + 1u)
+    {
+        if (collisions[j].index1 == i && collisions[j].time < t)
+        {
+            t = collisions[j].time;
+            collision = collisions[j];
+        }
+    }
+
+    var v:f32 = length(star.vel);
+    var dt:f32 = deltaTime * sqrt(1 - ((v * v) / (LIGHTSPEED * LIGHTSPEED)));
+
+    var pos2:vec3<f32> = t * star.vel;
+    var vprime:vec3<f32> = star.vel;
+
+    if (collision.time > -0.5)
+    {
+        var thisgamma:f32 = 1/sqrt(1- ((v/LIGHTSPEED) * (v/LIGHTSPEED)));
+        var thatstar:Star = starsIn[collision.index2];
+        var thatgamma:f32 = 1/sqrt(1- ((length(thatstar.vel)/LIGHTSPEED) * (length(thatstar.vel)/LIGHTSPEED)));
+
+        var thismomentum:vec3<f32> = star.mass * thisgamma * star.vel;
+        var thatmomentum:vec3<f32> = thatstar.mass * thatgamma * thatstar.vel;
+
+        var thisenergy:f32 = star.mass * thisgamma * LIGHTSPEED * LIGHTSPEED;
+        var thatenergy:f32 = thatstar.mass * thatgamma * LIGHTSPEED * LIGHTSPEED;
+        var totalenergy:f32 = thisenergy + thatenergy;
+
+        var vref:vec3<f32> = (thismomentum + thatmomentum) * LIGHTSPEED * LIGHTSPEED / totalenergy;
+        var vref_gamma:f32 = 1 / sqrt(1 - (length(vref) * length(vref)) / (LIGHTSPEED * LIGHTSPEED));
+
+        var thisvinmovingreferenceframe:vec3<f32> = star.vel;
+        if ((length(vref) * length(vref)) / (LIGHTSPEED * LIGHTSPEED) > 1e-10)
+        {
+            var vref_hat:vec3<f32> = vref / length(vref);
+            var thisv_par:vec3<f32> = dot(star.vel, vref_hat) * vref_hat;
+            var thisv_perp:vec3<f32> = star.vel - thisv_par;
+            var denominator:f32 = 1 - dot(star.vel, vref) / (LIGHTSPEED * LIGHTSPEED);
+            thisvinmovingreferenceframe = (thisv_par - vref + thisv_perp / vref_gamma) / denominator;
+        }
+
+        var thisvprimeinmovingreferenceframe:vec3<f32> = -thisvinmovingreferenceframe;
+        vprime = thisvprimeinmovingreferenceframe;
+        if ((length(vref) * length(vref)) / (LIGHTSPEED * LIGHTSPEED) > 1e-10)
+        {
+            var vref_hat:vec3<f32> = vref / length(vref);
+            var u_parallel:vec3<f32> = dot(thisvprimeinmovingreferenceframe, vref_hat) * vref_hat;
+            var u_perp:vec3<f32> = thisvprimeinmovingreferenceframe - u_parallel;
+            var denominator:f32 = 1 + dot(thisvprimeinmovingreferenceframe, vref) / (LIGHTSPEED * LIGHTSPEED);
+            vprime = (u_parallel + vref + u_perp / vref_gamma) / denominator;
+        }
+
+        pos2 = pos2 + vprime * (deltaTime - t);
+    }
+
+    pos2 = pos2 + star.pos;
+    starsOut[i] = Star(pos2, star.radius, vprime, star.mass);
+
+    let measuredvel:vec3<f32> = (pos2 - star.pos) / deltaTime;
+    measuredVelocities[i] = vec4(measuredvel.x, measuredvel.y, measuredvel.z, dt);
+}

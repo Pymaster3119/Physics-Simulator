@@ -13,6 +13,7 @@ import ctypes.util
 import wgpu
 import os
 import collisiondetection
+import updatepoints
 #endregion
 
 #region CONFIG
@@ -130,6 +131,7 @@ class Renderer:
         else:
             raise Exception("One of the velocity strings is not correct: " + self.cameravelocity)
         self.collisioncomputeshader = collisiondetection.CollisionDetection(len(self.points))
+        self.pointsupdater = updatepoints.PointsUpdater(len(self.points), LIGHTSPEED)
         
 
     def parseVelocities(self, str):
@@ -149,7 +151,7 @@ class Renderer:
         t = self.referenceFrameDT
         collision = None
         for i in collisions:
-            if i[0] == pindex:
+            if i[0] == pindex and i[1] < t:
                 t = i[1]
                 collision = i
         vx, vy, vz = self.parseVelocities(velocity.strip())
@@ -212,7 +214,7 @@ class Renderer:
             self.trackedV = v
             self.tmass = mass
             self.totaltime += self.referenceFrameDT
-            self.tspacetimediagram.append((np.linalg.norm(np.array([x,y,z]) - self.tstartpostion) / 299_792_458,self.totaltime))        
+            self.tspacetimediagram.append((np.linalg.norm(np.array([x,y,z]) - self.tstartpostion) / 299_792_458,self.totaltime))    
         return [x,y,z,r,mass,vprimestr, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured]
     
     def update_points(self):
@@ -226,10 +228,17 @@ class Renderer:
 
         #Calculate future collisions
         collisions = self.collisioncomputeshader.calculate_collisions(self.points, self.referenceFrameDT)
-
-        new_points = []
-        for idx, i in enumerate(self.points):
-            new_points.append(self.update_point(i, idx))
+        new_points = self.pointsupdater.updatePoints(self.points, self.referenceFrameDT, collisions)
+        self.trackedDt = self.pointsupdater.trackedDt
+        self.trackedV = self.pointsupdater.trackedV
+        self.tmass = self.pointsupdater.tmass
+        self.totaltime += self.referenceFrameDT
+        if self.tmass != 0 and self.tstartpostion is None:
+            self.tstartpostion = self.pointsupdater.tpos
+        if self.tmass != 0:
+            self.tspacetimediagram.append((np.linalg.norm(self.pointsupdater.tpos - self.tstartpostion) / LIGHTSPEED,self.totaltime))
+        # for idx, i in enumerate(self.points):
+        #     new_points.append(self.update_point(i, idx))
         self.points = new_points
         cx, cy, cz = CAMERAPOSITION
         vx, vy, vz = self.cameravelocity
@@ -250,7 +259,6 @@ class Renderer:
                 #Calculate inital momenta
                 pOparallel = self.cameramass * v_parallel / math.sqrt(1 - (np.linalg.norm(v)**2 / LIGHTSPEED ** 2))
                 pOperp = self.cameramass * v_perp / math.sqrt(1 - (np.linalg.norm(v)**2 / LIGHTSPEED ** 2))
-                
 
                 #Calculate updated velocities
                 vparallel = (LIGHTSPEED * ((pOparallel + np.linalg.norm(f) * self.referenceFrameDT))) / math.sqrt(((self.cameramass**2 * LIGHTSPEED**2) + ((pOparallel + np.linalg.norm(f) * self.referenceFrameDT)** 2) + pOperp ** 2))
