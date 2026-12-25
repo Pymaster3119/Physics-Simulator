@@ -1,6 +1,6 @@
 import multiprocessing
 from pathlib import Path
-import tkinter as tk
+from customtkinter import *
 import os
 import sys
 
@@ -83,29 +83,55 @@ root = None
 def load_file_selector():
     global root
 
-    root = tk.Tk()
+    
+    root = CTk(fg_color="#101827")
     root.title("Aditya's GSET Physics Simulator - Main Menu")
-
-    frame = tk.Frame(root)
+    titlefont = CTkFont(
+        family="Inter",
+        size=28,
+        weight="bold",
+        slant="roman",
+        underline=False,
+        overstrike=False
+    )
+    normalfont = CTkFont(
+        family="Inter",
+        size=15,
+        weight="normal",
+        slant="roman",
+        underline=False,
+        overstrike=False
+    )
+    frame = CTkFrame(root, bg_color="#101827", fg_color="#101827")
     frame.pack(padx=12, pady=12)
+    appnameframe = CTkFrame(frame, fg_color="#182438")
+    appnameframe.grid(row=0, sticky="ew",padx=5, pady=5)
+    appnameframe.grid_columnconfigure(0,weight=1)
+    CTkLabel(appnameframe, text="GSET Physics Simulator", text_color="#E5EDF8", anchor="center", font=titlefont).grid(row=0, column=0, sticky="ew", padx=5, pady=5)
+    CTkLabel(appnameframe, text="By: Aditya Anand", text_color="#E5EDF8", anchor="center", font=normalfont).grid(row=1, column=0, sticky="ew", padx=5, pady=5)
+
+    scenesframe = CTkFrame(frame, fg_color="transparent")
+    
+    scenesframe.grid(row=1)
+    scenesframe.grid_columnconfigure(0, weight=1)
+    scenesframe.grid_columnconfigure(1, weight=1)
 
     dir_path = Path("Scenarios")
 
-    tk.Label(frame, text="Scenes:").grid(row=0, column=0, sticky="w", pady=(0, 8))
+    CTkLabel(scenesframe, text="Scenarios", text_color="#E5EDF8", anchor="w", font=normalfont).grid(row=0, column=0, columnspan = 1, sticky="ew", padx=5, pady=5)
 
     for idx, file_path in enumerate(sorted(dir_path.iterdir())):
         if file_path.is_file():
             filename = file_path.name.replace(".json", "")
-            tk.Button(
-                frame,
-                text=filename,
-                command=lambda name=filename: start_simulation(name)
-            ).grid(row=idx + 1, column=0, sticky="w", pady=2)
+            CTkButton(
+                scenesframe,
+                text=filename, 
+                command=lambda name=filename: start_simulation(name),
+                fg_color="#1D2B40", text_color="#E5EDF8", anchor = "w", font=normalfont
+            ).grid(row=int(idx / 2) + 1, column=int(idx % 2), sticky="ew", padx=5, pady=5)
 
-    tk.Label(frame, text="="*33).grid(row = len(sorted(dir_path.iterdir())) + 9, column=0, sticky="w", pady=2)
-    tk.Button(frame, text="Generate New Night Sky Scene", command=start_starcreation).grid(row = len(sorted(dir_path.iterdir())) + 10, column=0, sticky="w", pady=2)
-    tk.Label(frame, text="="*33).grid(row = len(sorted(dir_path.iterdir())) + 11, column=0, sticky="w", pady=2)
-    tk.Button(frame, text="About this app", command=loadtutorial).grid(row = len(sorted(dir_path.iterdir())) + 12, column=0, sticky="w", pady=2)
+    CTkButton(frame, text="Generate New Night Sky Scene", command=start_starcreation, fg_color="#345B91", font=normalfont).grid(row = 10, column=0, sticky="ew", padx=5, pady=5)
+    CTkButton(frame, text="About", command=loadtutorial, fg_color="#1D2B40", font=normalfont).grid(row = 11, column=0, sticky="ew", padx=5, pady=5)
 
     root.mainloop()
 

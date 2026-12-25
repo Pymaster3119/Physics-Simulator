@@ -1,13 +1,15 @@
 import tkinter
+from customtkinter import *
 import numpy as np
 import json
 import math
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+import CTkTable
 
 class TKWindow():
     def __init__(self):
-        self.root = tkinter.Tk()
+        self.root = CTk(fg_color="#101827")
         self.velocity = tkinter.StringVar()
         self.beta = tkinter.StringVar()
         self.dt = tkinter.StringVar()
@@ -15,35 +17,38 @@ class TKWindow():
         self.force = tkinter.StringVar()
         self.acc = tkinter.StringVar()
         self.root.title("Statistics")
-        self.root.geometry("800x800")
         self.trackedObjectDt = tkinter.StringVar(value = "1 second for you is 1 second for the camera")
         self.trackedObjectB = tkinter.StringVar()
         self.camMomentum = tkinter.StringVar()
         self.camEnergy = tkinter.StringVar()
         self.trackedObjectMomentum = tkinter.StringVar()
         self.trackedObjectEnergy = tkinter.StringVar()
-        tkinter.Label(self.root, textvariable=self.velocity).pack()
-        tkinter.Label(self.root, textvariable=self.beta).pack()
-        tkinter.Label(self.root, textvariable=self.dt).pack()
-        tkinter.Label(self.root, textvariable=self.framerate).pack()
-        tkinter.Label(self.root, textvariable=self.force).pack()
-        tkinter.Label(self.root, textvariable=self.acc).pack()
-        self.trackingframe = tkinter.Frame(self.root)
-        tkinter.Label(self.trackingframe, text="Camera").grid(row=0, column = 0)
-        tkinter.Label(self.trackingframe, text="1 second for you is 1 second for the camera").grid(row=1, column = 0)
-        tkinter.Label(self.trackingframe, textvariable=self.beta).grid(row=2, column=0)
-        tkinter.Label(self.trackingframe, textvariable=self.camMomentum).grid(row=3, column=0)
-        tkinter.Label(self.trackingframe, textvariable=self.camEnergy).grid(row=4, column=0)
+        self.mainframe = CTkFrame(self.root, fg_color="transparent")
+        self.mainframe.pack()
+        self.mainstatsframe = CTkFrame(self.mainframe, fg_color="transparent")
+        self.mainstatsframe.grid(row=0)
+        CTkLabel(self.mainstatsframe, textvariable=self.velocity).grid(row=0, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, textvariable=self.dt).grid(row=1, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, textvariable=self.framerate).grid(row=2, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, textvariable=self.force).grid(row=3, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, textvariable=self.acc).grid(row=4, column=0, columnspan=1, sticky="ew")
+        self.trackingframe = CTkFrame(self.mainframe, fg_color="transparent")
         self.cameracanvas = None
         self.cfig = None
         self.cax = None
 
-        tkinter.Label(self.trackingframe, text="Tracked object").grid(row=0, column = 1)
-        tkinter.Label(self.trackingframe, textvariable=self.trackedObjectDt).grid(row=1, column = 1)
-        tkinter.Label(self.trackingframe, textvariable=self.trackedObjectB).grid(row=2, column=1)
-        tkinter.Label(self.trackingframe, textvariable=self.trackedObjectMomentum).grid(row=3, column=1)
-        tkinter.Label(self.trackingframe, textvariable=self.trackedObjectEnergy).grid(row=4, column=1)
-        self.trackingframe.pack()
+        values = [
+            ["", "Camera", "Tracked Object"],
+            ["1 second for you", "1.0 seconds", "1.0 seconds"],
+            ["β", "0.0", "0.0"],
+            ["Momentum", "0.0", "0.0"],
+            ["Energy", "0.0", "0.0"]
+        ]
+
+        self.table = CTkTable.CTkTable(master=self.trackingframe, row = 5, column=3, values=values, colors=["#1D2B40", "#182438"], header_color="#345B91")
+        self.table.grid(row=0, column = 0, columnspan = 2, sticky="ew", pady=6, padx=6)
+
+        self.trackingframe.grid(row=1, pady = 6, padx = 6)
         self.update_vals()
         self.root.mainloop()
 
@@ -75,20 +80,18 @@ class TKWindow():
                             return
                                    
             velnew = np.linalg.norm(np.array(CAMERAVELOCITY))
-            self.velocity.set(f"{velnew} meters per second/ {LIGHTSPEED} meters per second")
-            self.beta.set(f"β = {velnew / LIGHTSPEED}")
-            self.trackedObjectB.set(f"β = {tov / LIGHTSPEED}")
+            self.velocity.set(f"{velnew} meters per second")
             self.dt.set(f"1 second for you is {dT * framerate} seconds in a stationary reference frame")
-            self.framerate.set(f"Running at framerate {framerate}")
+            self.framerate.set(f"Running at {framerate} frames per second")
             self.force.set(f"Force of {force} applied")
             self.acc.set(f"Acceleration of {acc}")
-            self.trackedObjectDt.set(f"1 second for you is {todt * framerate} seconds for the tracked object")
+            self.table.insert(1,2,f"{todt * framerate} seconds")
             cgamma = 1/math.sqrt(1- (velnew / LIGHTSPEED)**2)
             tgamma = 1/math.sqrt(1- (tov / LIGHTSPEED)**2)
-            self.camMomentum.set(f"Momentum: {velnew * mass * cgamma}")
-            self.trackedObjectMomentum.set(f"Momentum: {tov * tmass * tgamma}")
-            self.camEnergy.set(f"Energy: {(cgamma - 1) * mass * LIGHTSPEED**2}")
-            self.trackedObjectEnergy.set(f"Energy: {(tgamma - 1) * tmass * LIGHTSPEED**2}")
+            self.table.insert(3,1,f"{velnew * mass * cgamma} Newton-seconds")
+            self.table.insert(3,2,f"{tov * tmass * tgamma} Newton-seconds")
+            self.table.insert(4,1,f"{(cgamma - 1) * mass * LIGHTSPEED**2} Joules")
+            self.table.insert(4,2,f"{(tgamma - 1) * tmass * LIGHTSPEED**2} Joules")
 
             #Plot space-time diagram
             c_x = [i[0] for i in cpoints]
@@ -98,8 +101,16 @@ class TKWindow():
             if self.cameracanvas is None:
                 self.cfig = Figure(figsize=(5, 4), dpi=100)
                 self.cax = self.cfig.add_subplot(111)
-                self.cax.plot(c_x, c_y, marker='o', color='red', linestyle='')
-                self.cax.plot(t_x, t_y, marker='o', color='blue', linestyle='')
+                self.cax.plot(c_x, c_y, marker='o', color='#E06B70', linestyle='')
+                self.cax.plot(t_x, t_y, marker='o', color='#6B91C5', linestyle='')
+                self.cfig.patch.set_facecolor("#101827")
+                self.cax.set_facecolor("#182438")
+                self.cax.xaxis.label.set_color("#E5EDF8")
+                self.cax.yaxis.label.set_color("#E5EDF8")
+                self.cax.title.set_color("#E5EDF8")
+                self.cax.grid(color="#293C56")
+                self.cax.xaxis.label.set_color("#E5EDF8")
+                self.cax.yaxis.label.set_color("#E5EDF8")
                 _, x_max = self.cax.get_xlim()
                 _, y_max = self.cax.get_ylim()
                 largest_max = max(x_max, y_max)
@@ -110,8 +121,17 @@ class TKWindow():
                 self.cameracanvas.get_tk_widget().grid(row=5, column = 0, columnspan=2)
             else:
                 self.cax.clear()
-                self.cax.plot(c_x, c_y, marker='o', color='blue', linestyle='')
-                self.cax.plot(t_x, t_y, marker='o', color='red', linestyle='')
+                self.cax.plot(c_x, c_y, marker='o', color='#E06B70', linestyle='')
+                self.cax.plot(t_x, t_y, marker='o', color='#6B91C5', linestyle='')
+                self.cfig.patch.set_facecolor("#101827")
+                self.cax.set_facecolor("#182438")
+                self.cax.xaxis.label.set_color("#E5EDF8")
+                self.cax.yaxis.label.set_color("#E5EDF8")
+                self.cax.tick_params(axis='both', colors="#E5EDF8")
+                self.cax.title.set_color("#E5EDF8")
+                self.cax.grid(color="#293C56")
+                self.cax.xaxis.label.set_color("#E5EDF8")
+                self.cax.yaxis.label.set_color("#E5EDF8")
                 _, x_max = self.cax.get_xlim()
                 _, y_max = self.cax.get_ylim()
                 largest_max = max(x_max, y_max)
@@ -123,7 +143,7 @@ class TKWindow():
                 self.cameracanvas.draw()
 
         except Exception as e:
-            pass
+            print(e)
         self.root.after(25, self.update_vals)
 
 window = TKWindow()
