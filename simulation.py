@@ -97,6 +97,7 @@ class Renderer:
     SCREEN_COLOR = [0,0,0,1]
     def __init__(self):
         global MAX_FORCE
+        #region Setiting up rendering shader
         glClearColor(*self.SCREEN_COLOR)
         self.mesh = Mesh().build_colored_triangle()
         self.shader = make_shader("vertex.txt", "fragment.txt")
@@ -110,6 +111,8 @@ class Renderer:
         self.velocity_buffer_loc = glGetUniformLocation(self.shader, "u_star_velocities")
         self.tracked_star_loc = glGetUniformLocation(self.shader, "u_trackedStar")
         self.cameramass, self.cameravelocity, self.cameraforce, MAX_FORCE = readspheres.read_cam()
+        #endregion
+        #region Simulation constants
         self.points = readspheres.get_full_points()
         match = re.match(r"^\(([^,]+),([^,]+),([^,]+)\)$", self.cameravelocity)
         self.dT = (1/FRAMERATE)
@@ -132,6 +135,7 @@ class Renderer:
             raise Exception("One of the velocity strings is not correct: " + self.cameravelocity)
         self.collisioncomputeshader = collisiondetection.CollisionDetection(len(self.points))
         self.pointsupdater = updatepoints.PointsUpdater(len(self.points), LIGHTSPEED)
+        #endregion
         
 
     def parseVelocities(self, str):
@@ -143,6 +147,7 @@ class Renderer:
 
         return [float(vx), float(vy), float(vz)]
 
+    #region CPU points update (old function)
     def update_point(self, point, pindex):
         x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = point
         if tracked and self.tstartpostion is None:
@@ -216,8 +221,10 @@ class Renderer:
             self.totaltime += self.referenceFrameDT
             self.tspacetimediagram.append((np.linalg.norm(np.array([x,y,z]) - self.tstartpostion) / 299_792_458,self.totaltime))    
         return [x,y,z,r,mass,vprimestr, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured]
+    #endregion
     
     def update_points(self):
+        #region Update world deltatime and point positions
         global CAMERAPOSITION, CAMERAVELOCITY, timeBetweenFrames, collisions
         collisions = []
         # CALCULATE WORLD DELTATIME
@@ -241,6 +248,9 @@ class Renderer:
         # for idx, i in enumerate(self.points):
         #     new_points.append(self.update_point(i, idx))
         self.points = new_points
+        #endregion
+
+        #region Update Camera
         cx, cy, cz = CAMERAPOSITION
         vx, vy, vz = self.cameravelocity
         if self.cameraforce:
@@ -315,7 +325,9 @@ class Renderer:
             self.cameravelocity = [vx, vy, vz]
             CAMERAVELOCITY = self.cameravelocity
         self.cspacetimediagram.append((np.linalg.norm(np.array(CAMERAPOSITION) - np.array([0,0,0])) / 299_792_458,self.totaltime))
+        #endregion
 
+    #region Calculate Length Contraction
     def calculate_length_contraction(self, star_point):
         global CAMERAPOSITION, CAMERAVELOCITY
         x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = star_point
@@ -346,13 +358,13 @@ class Renderer:
             velocity_hat = relativevelocity / relative_speed
             gamma = 1/math.sqrt(1-((relative_speed**2)/(LIGHTSPEED**2)))
         return velocity_hat[0], velocity_hat[1], velocity_hat[2], gamma
+    #endregion
 
-
-        
     def write_to_json(self):
         with open("simulatorstats.json", "w") as txt:
             readspheres.json.dump({"CAMERAVELOCITY": CAMERAVELOCITY, "LIGHTSPEED": LIGHTSPEED, "DELTATIME": self.referenceFrameDT, "FRAMERATE": 1/(timeBetweenFrames/1e9), "FORCE": FORCE, "ACC": self.acc, "TRACKEDOBJDT": self.trackedDt, "TRACKEDOBJV": self.trackedV, "MASS": self.cameramass, "TMASS": self.tmass, "CPOINTS": self.cspacetimediagram, "TPOINTS": self.tspacetimediagram}, txt)
 
+    #region Relative position helper function
     def relativeposition(self, point):
         px = point[0]
         py = point[1]
@@ -378,7 +390,9 @@ class Renderer:
         r_parallel = r_parallel / gammacam
         transformed = r_parallel + r_perp
         return [transformed[0], transformed[1], transformed[2], point[3]]
+    #endregion
 
+    #region Interface with raytracer to draw output
     def draw(self):
         global timeBetweenFrames, frameStartTime, ROTMAT, TRACKED_STAR
         #Update framerate and points
@@ -438,7 +452,9 @@ class Renderer:
     def destroy(self):
         self.mesh.destroy()
         glDeleteProgram(self.shader)
+    #endregion
 
+#region Pygame interface
 running = True
 r = Renderer()
 pg.mouse.set_pos(SCREEN_SIZE[0]/2,SCREEN_SIZE[1]/2)
@@ -506,3 +522,4 @@ while running:
 
 pg.quit()
 r.destroy()
+#endregion
