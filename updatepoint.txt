@@ -36,6 +36,7 @@ fn add_ds_vec3(hi: vec3<f32>, lo: vec3<f32>, dx: vec3<f32>, zero: vec3<f32>) -> 
 @group(0) @binding(5) var<uniform> numCollisions: u32;
 @group(0) @binding(6) var<storage, read_write> starsOut: array<Star>;
 @group(0) @binding(7) var<storage, read_write> measuredVelocities: array<vec4<f32>>;
+@group(0) @binding(8) var<storage, read_write> collisionsindeces: array<i32>;
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
 {
@@ -45,15 +46,18 @@ fn main(@builtin(global_invocation_id) global_id: vec3<u32>)
 
     var t:f32 = deltaTime;
     var collision:Collision = Collision(0u, -1.0, 0u);
+    var cnum:i32 = -1;
 
-    for (var j:u32 = 0u; j < numCollisions; j = j + 1u)
+    for (var j:i32 = 0; j < i32(numCollisions); j = j + 1)
     {
         if (collisions[j].index1 == i && collisions[j].time < t)
         {
             t = collisions[j].time;
             collision = collisions[j];
+            cnum = j;
         }
     } 
+    collisionsindeces[i] = cnum;
 
     var v:f32 = length(star.vel);
     var dt:f32 = deltaTime * sqrt(1 - ((v * v) / (LIGHTSPEED * LIGHTSPEED)));

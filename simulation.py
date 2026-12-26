@@ -125,6 +125,7 @@ class Renderer:
         self.tstartpostion = None
         self.totaltime = 0
         self.tspacetimediagram = []
+        self.referenceFrameTime = 0
         if match:
             vx, vy, vz = match.groups()
             vx = float(vx)
@@ -235,10 +236,11 @@ class Renderer:
         v = np.linalg.norm(np.array(CAMERAVELOCITY))
         gamma = 1/ math.sqrt(1 - (v/LIGHTSPEED) ** 2)
         self.referenceFrameDT = self.dT * gamma
+        self.referenceFrameTime += self.referenceFrameDT
 
         #Calculate future collisions
         collisions = self.collisioncomputeshader.calculate_collisions(self.points, self.referenceFrameDT)
-        new_points = self.pointsupdater.updatePoints(self.points, self.referenceFrameDT, collisions)
+        new_points = self.pointsupdater.updatePoints(self.points, self.referenceFrameDT, collisions, self.referenceFrameTime)
         self.trackedDt = self.pointsupdater.trackedDt
         self.trackedV = self.pointsupdater.trackedV
         self.tmass = self.pointsupdater.tmass

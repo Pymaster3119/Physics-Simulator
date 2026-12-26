@@ -11,6 +11,8 @@ class Point:
         self.force_controlled_by_keyboard = False #may update later
         self.tracked = tracked
         self.measuredvelocity = np.array([0,0,0])
+        self.history = [{"position": np.array([x,y,z]), "velocity": np.array(self.parseVelocities(velocity)), "start_time": 0, "end_time": -1}]
+        #if end time is -1, that means the segment is ongoing
 
     def parseVelocities(self, str):
         match = re.match(r"^\(([^,]+),([^,]+),([^,]+)\)$", str)

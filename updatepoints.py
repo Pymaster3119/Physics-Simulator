@@ -70,6 +70,10 @@ class PointsUpdater:
             size=self.pointslength * 16,
             usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_SRC
         )
+        self.collisionsbuf = self.device.create_buffer(
+            size=self.pointslength * 4,
+            usage=wgpu.BufferUsage.STORAGE | wgpu.BufferUsage.COPY_SRC
+        )
         
         #endregion
         #region Module and Pipeline
@@ -91,6 +95,7 @@ class PointsUpdater:
                 {"binding": 5, "resource": {"buffer": self.numcollisionsbuf}},
                 {"binding": 6, "resource": {"buffer": self.stars_out_buf}},
                 {"binding": 7, "resource": {"buffer": self.measuredvelocitiesbuf}},
+                {"binding": 8, "resource": {"buffer": self.collisionsbuf}},
             ]
         )
 
@@ -111,7 +116,7 @@ class PointsUpdater:
     
             return [float(vx), float(vy), float(vz)]
 
-    def updatePoints(self, points, referenceFrameDT, collisions):
+    def updatePoints(self, points, referenceFrameDT, collisions, currentTime):
         #region Parse Star Data
         star_data = np.zeros(len(points), dtype = self.star_dtype)
         for idx, i in enumerate(points):
@@ -144,6 +149,7 @@ class PointsUpdater:
         #region Read Data
         stars = []
         measuredvelocities = []
+        collisionsindeces = []
         if self.pointslength > 0:
             out_bytes = self.device.queue.read_buffer(
                 self.stars_out_buf,
@@ -158,6 +164,13 @@ class PointsUpdater:
                 size=self.pointslength * 16,
             )
             measuredvelocities = np.frombuffer(out_bytes, dtype=self.vec4_dtype)
+
+            out_bytes = self.device.queue.read_buffer(
+                self.collisionsbuf,
+                buffer_offset=0,
+                size=self.pointslength * 4,
+            )
+            collisionsindeces = np.frombuffer(out_bytes, dtype=np.int32)
         #endregion
         #region Reparse and Return Data
         starsout = []
@@ -166,16 +179,16 @@ class PointsUpdater:
             x = pos_out[0].item()
             y = pos_out[1].item()
             z = pos_out[2].item()
-            vprimestr = f"({stars[idx]['vel'][0]},{stars[idx]['vel'][1]},{stars[idx]['vel'][2]})"
-            vxmeasured = measuredvelocities[idx][0].item()
-            vymeasured = measuredvelocities[idx][1].item()
-            vzmeasured = measuredvelocities[idx][2].item()
 
             i.currentposition = np.array([x,y,z])
             i.velocity = np.array(stars[idx]['vel'])
             i.measuredvelocity = np.array(measuredvelocities[idx])
             starsout.append(i)
 
+            if collisionsindeces[idx] != -1:
+                #end current collision and move onto the next
+                i.history[len(i.history) - 1]["end_time"] = currentTime
+                i.history.append({"position": np.array([x,y,z]) - i.velocity * collisions[collisionsindeces[idx]][1], "velocity": np.array(stars[idx]['vel']), "start_time": currentTime, "end_time": -1})
             if i.tracked:
                 self.trackedDt = measuredvelocities[idx][3].item()
                 self.trackedV = np.linalg.norm(stars[idx]["vel"]).item()
