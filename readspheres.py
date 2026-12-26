@@ -1,6 +1,27 @@
 import json
 import numpy as np
-def read_spheres():
+import re
+
+class Point:
+    def __init__(self, x, y, z, radius, velocity, mass, tracked):
+        self.currentposition = np.array([x,y,z])
+        self.radius = radius
+        self.velocity = np.array(self.parseVelocities(velocity))
+        self.mass = mass
+        self.force_controlled_by_keyboard = False #may update later
+        self.tracked = tracked
+        self.measuredvelocity = np.array([0,0,0])
+
+    def parseVelocities(self, str):
+        match = re.match(r"^\(([^,]+),([^,]+),([^,]+)\)$", str)
+        if match:
+            vx, vy, vz = match.groups()
+        else:
+            raise Exception("One of the velocity strings is not correct: " + str)
+
+        return [float(vx), float(vy), float(vz)]
+
+def read_num_spheres():
     with open("spheres.json", "r") as txt:
         spheres = json.load(txt)["spheres"]
     points_tot = np.zeros((len(spheres), 4), dtype=np.float32)
@@ -31,7 +52,7 @@ def get_full_points():
         force = i[6]
         tracked = i[7]
         
-        points_tot.append([cx, cy, cz, radius, mass, velocity, force,tracked, 0,0,0])
+        points_tot.append(Point(cx, cy, cz, radius, velocity, mass, tracked))
 
     return points_tot
 
@@ -46,5 +67,5 @@ def read_cam():
     return (mass, velocity, force, forcemag)
 
 if __name__ == "__main__":
-    print(read_spheres().shape)
+    print(read_num_spheres().shape)
     print(read_cam())

@@ -88,9 +88,7 @@ class CollisionDetection:
         #region Parse Star Data
         star_data = np.zeros(len(points), dtype = self.star_dtype)
         for idx, i in enumerate(points):
-            x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
-            vx, vy, vz = self.parseVelocities(velocity.strip())
-            star_data[idx] = ([x,y,z], r, [vx,vy,vz], mass)
+            star_data[idx] = (i.currentposition, i.radius, i.velocity, i.mass)
         #endregion
         #region Update Buffers
         self.device.queue.write_buffer(

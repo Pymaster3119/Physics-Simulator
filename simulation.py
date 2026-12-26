@@ -149,8 +149,7 @@ class Renderer:
 
     #region CPU points update (old function)
     def update_point(self, point, pindex):
-        x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = point
-        if tracked and self.tstartpostion is None:
+        if point.tracked and self.tstartpostion is None:
             self.tstartpostion = np.array((x,y,z))
 
         t = self.referenceFrameDT
@@ -159,20 +158,20 @@ class Renderer:
             if i[0] == pindex and i[1] < t:
                 t = i[1]
                 collision = i
-        vx, vy, vz = self.parseVelocities(velocity.strip())
+        vx, vy, vz = point.velocity
         v = np.linalg.norm(np.array([vx,vy,vz]))
         dt = self.referenceFrameDT * math.sqrt(1 - ((v**2)/(LIGHTSPEED**2)))
 
         x2 = t * float(vx)
         y2 = t * float(vy)
         z2 = t * float(vz)
-        vprimestr = velocity
+        vprimestr = point.velocity
 
         if collision != None:
             thisv = np.array([vx, vy, vz])
             thisgamma = 1/math.sqrt(1 - (v/LIGHTSPEED)**2)
             v2x, v2y, v2z = self.parseVelocities(self.points[collision[2]][5])
-            thismass = mass
+            thismass = point.mass
             thatmass = self.points[collision[2]][4]
             thatv = np.array([v2x, v2y, v2z])
             thatgamma = 1/math.sqrt(1 - (np.linalg.norm(thatv)/LIGHTSPEED)**2)
@@ -206,7 +205,7 @@ class Renderer:
             x2 += vprime[0] * (self.referenceFrameDT - t)
             y2 += vprime[1] * (self.referenceFrameDT - t)
             z2 += vprime[2] * (self.referenceFrameDT - t)
-            vprimestr = f"({vprime[0]},{vprime[1]},{vprime[2]})"
+            vprimestr = np.array(vprime)
 
         vxmeasured = x2/self.referenceFrameDT
         vymeasured = y2/self.referenceFrameDT
@@ -214,13 +213,17 @@ class Renderer:
         x += x2
         y += y2
         z += z2
-        if tracked:
+        if point.tracked:
             self.trackedDt = dt
             self.trackedV = v
-            self.tmass = mass
+            self.tmass = self.mass
             self.totaltime += self.referenceFrameDT
             self.tspacetimediagram.append((np.linalg.norm(np.array([x,y,z]) - self.tstartpostion) / 299_792_458,self.totaltime))    
-        return [x,y,z,r,mass,vprimestr, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured]
+        
+        point.currentposition = [x,y,z]
+        point.radius = r
+        point.velocity = vprimestr
+        point.measuredvekicuty = [vxmeasured, vymeasured, vzmeasured]
     #endregion
     
     def update_points(self):
@@ -235,7 +238,6 @@ class Renderer:
 
         #Calculate future collisions
         collisions = self.collisioncomputeshader.calculate_collisions(self.points, self.referenceFrameDT)
-        x = self.points[0][0]
         new_points = self.pointsupdater.updatePoints(self.points, self.referenceFrameDT, collisions)
         self.trackedDt = self.pointsupdater.trackedDt
         self.trackedV = self.pointsupdater.trackedV
@@ -330,10 +332,9 @@ class Renderer:
     #region Calculate Length Contraction
     def calculate_length_contraction(self, star_point):
         global CAMERAPOSITION, CAMERAVELOCITY
-        x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = star_point
-        velocity = [vxmeasured, vymeasured, vzmeasured]
+        velocity = star_point.velocity
         cameravel = np.array(CAMERAVELOCITY)
-        relative_position = np.array([x - CAMERAPOSITION[0], y - CAMERAPOSITION[1], z-CAMERAPOSITION[2]])
+        relative_position = star_point.currentposition - np.array(CAMERAPOSITION)
 
         #3-D addition of forces relativistically
         v = cameravel/np.linalg.norm(cameravel)
@@ -366,9 +367,9 @@ class Renderer:
 
     #region Relative position helper function
     def relativeposition(self, point):
-        px = point[0]
-        py = point[1]
-        pz = point[2]
+        px = point.currentposition[0]
+        py = point.currentposition[1]
+        pz = point.currentposition[2]
         pointpos = np.array([px,py,pz])
 
         cx = CAMERAPOSITION[0]
@@ -389,7 +390,7 @@ class Renderer:
         r_perp = relative_vector - r_parallel
         r_parallel = r_parallel / gammacam
         transformed = r_parallel + r_perp
-        return [transformed[0], transformed[1], transformed[2], point[3]]
+        return [transformed[0], transformed[1], transformed[2], point.radius]
     #endregion
 
     #region Interface with raytracer to draw output
@@ -459,7 +460,7 @@ running = True
 r = Renderer()
 pg.mouse.set_pos(SCREEN_SIZE[0]/2,SCREEN_SIZE[1]/2)
 for idx, i in enumerate(r.points):
-    if i[7]:
+    if i.tracked:
         TRACKED_STAR = idx
 
 while running:

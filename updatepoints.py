@@ -115,12 +115,10 @@ class PointsUpdater:
         #region Parse Star Data
         star_data = np.zeros(len(points), dtype = self.star_dtype)
         for idx, i in enumerate(points):
-            x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
-            vx, vy, vz = self.parseVelocities(velocity.strip())
-            pos_64 = np.array([x, y, z], dtype=np.float64)
+            pos_64 = np.array([i.currentposition[0], i.currentposition[1], i.currentposition[2]], dtype=np.float64)
             pos_hi = pos_64.astype(np.float32)
             pos_lo = (pos_64 - pos_hi.astype(np.float64)).astype(np.float32)
-            star_data[idx] = (pos_hi, r, pos_lo, mass, [vx, vy, vz], 0.0)
+            star_data[idx] = (pos_hi, i.radius, pos_lo, i.mass, i.velocity, 0.0)
         #endregion
         #region Update Buffers
         self.device.queue.write_buffer(
@@ -164,7 +162,6 @@ class PointsUpdater:
         #region Reparse and Return Data
         starsout = []
         for idx, i in enumerate(points):
-            x,y,z,r,mass,velocity, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured = i
             pos_out = stars[idx]["pos_hi"].astype(np.float64) + stars[idx]["pos_lo"].astype(np.float64)
             x = pos_out[0].item()
             y = pos_out[1].item()
@@ -173,12 +170,16 @@ class PointsUpdater:
             vxmeasured = measuredvelocities[idx][0].item()
             vymeasured = measuredvelocities[idx][1].item()
             vzmeasured = measuredvelocities[idx][2].item()
-            starsout.append([x,y,z,r,mass,vprimestr, force_controlled_by_keyboard, tracked, vxmeasured, vymeasured, vzmeasured])
 
-            if tracked:
+            i.currentposition = np.array([x,y,z])
+            i.velocity = np.array(stars[idx]['vel'])
+            i.measuredvelocity = np.array(measuredvelocities[idx])
+            starsout.append(i)
+
+            if i.tracked:
                 self.trackedDt = measuredvelocities[idx][3].item()
                 self.trackedV = np.linalg.norm(stars[idx]["vel"]).item()
-                self.tmass = mass
+                self.tmass = i.mass
                 self.tpos = np.array([x,y,z])
 
         return starsout
