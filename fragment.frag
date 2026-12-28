@@ -154,6 +154,25 @@ vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_
     return transformed;
 }
 
+vec3 transform_into_stationary_frame(vec3 point, vec3 star_velocity, float time0, inout float outputtime)
+{
+    //Convert from star frame to stationary reference frame
+    vec3 relative_vector = point - u_cameraPos;
+    vec3 star_hat = vec3(1,0,0);
+    float deltatime = u_currentTime - time0;
+    if (length(star_velocity) > 1e-10){
+        star_hat = star_velocity / length(star_velocity);
+    }
+    float gamma = 1 / sqrt(1 - ((length(star_velocity)* length(u_cameravelocity))/(u_lightspeed * u_lightspeed)));
+
+    vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
+    vec3 r_perp = relative_vector - r_parallel;
+    vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
+
+    outputtime = gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
+    return transformed;
+}
+
 float calculate_intersection_time(vec3 ray_velocity_transformed, vec3 ray_position_transformed, float radius) {
     //Make sure magnitude is c (the ray is literally light)
     ray_velocity_transformed = ray_velocity_transformed / length(ray_velocity_transformed) * u_lightspeed;
@@ -226,6 +245,9 @@ void main() {
 
     //Calculate intersection with points (retarded time)
     float first_hit_time = -1.0;
+    int intersection_index = -1;
+    vec3 closest_intersection = vec3(0,0,0);
+    vec3 closest_center = vec3(0,0,0);
     for (int i = 0; i < u_numSegments; i++){
         //Unpack textures
         vec4 positionb = texelFetch(u_position_worldlines, i);
@@ -237,6 +259,7 @@ void main() {
         float start_time = positionb.w;
         float end_time = velocityb.w;
         float radius = metab.w;
+        float starindex = metab.x;
 
         //transform into star space
         vec3 ray_velocity_transformed = convert_ray_velocity(velocity, worldRay * u_lightspeed);
@@ -257,8 +280,20 @@ void main() {
             if (collision_time_starframe >= 0.0 && (collision_time_starframe <= segment_duration|| segment_duration < 0.0))
             {
                 first_hit_time = collision_time_starframe;
+                closest_intersection = ray_velocity_transformed * first_hit_time;
+                float temp = 0.0;
+                closest_center = transform_into_stationary_frame(vec3(0,0,0), velocity, 0.0, temp);
+                closest_intersection = transform_into_stationary_frame(closest_intersection, vec3(0,0,0), 0.0, temp);
+                intersection_index = int(starindex);
             }
         }
     }
-    if (first_hit_time != -1.0) {screen_color = vec4(1,1,1,1);} else {screen_color = vec4(0,0,0,1);}
+    if (first_hit_time != -1.0) {
+        vec3 normal = (closest_intersection - closest_center) / length(closest_intersection - closest_center);
+        vec3 lightDir = customNormalize(vec3(1.0, 1.0, -1.0));
+        float color = max(0.0, customDot(normal, lightDir)) + 0.1;
+        if (u_trakedStar != intersection_index) { screen_color = vec4(color,color,color,1);}
+        else { screen_color = vec4(color,0,0,1);}
+    } 
+    else {screen_color = vec4(0,0,0,1);}
 }
