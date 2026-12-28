@@ -32,7 +32,6 @@ CAMERAROTATION = [0.01,-0.01,0]
 FORCE = [0,0,0]
 MAX_FORCE = 0
 LIGHTSPEED = 299792458
-CAMERAVELOCITY = [0,0,0]
 ROTMAT = None
 TRACKED_STAR = 0
 #endregion
@@ -100,7 +99,7 @@ class Renderer:
         #region Setiting up rendering shader
         glClearColor(*self.SCREEN_COLOR)
         self.mesh = Mesh().build_colored_triangle()
-        self.shader = make_shader("vertex.txt", "fragment.txt")
+        self.shader = make_shader("vertex.txt", "fragment.frag")
         self.widthloc = glGetUniformLocation(self.shader, "u_screenWidth")
         self.heightloc = glGetUniformLocation(self.shader, "u_screenHeight")
         self.cameraPosLoc = glGetUniformLocation(self.shader, "u_cameraPos")
@@ -111,10 +110,12 @@ class Renderer:
         self.position_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_position_worldlines")
         self.velocity_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_velocity_worldlines")
         self.metadata_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_metadata_worldlines")
+        self.num_worldlines_loc = glGetUniformLocation(self.shader, "u_numSegments")
         self.velocity_buffer_loc = glGetUniformLocation(self.shader, "u_star_velocities")
         self.tracked_star_loc = glGetUniformLocation(self.shader, "u_trackedStar")
         self.lightspeed_loc = glGetUniformLocation(self.shader, "u_lightspeed")
         self.cameravelocity_loc=glGetUniformLocation(self.shader, "u_cameravelocity")
+        self.currentTimeLoc = glGetUniformLocation(self.shader, "u_currentTime")
         self.cameramass, self.cameravelocity, self.cameraforce, MAX_FORCE = readspheres.read_cam()
         #endregion
         #region Simulation constants
@@ -234,11 +235,11 @@ class Renderer:
     
     def update_points(self):
         #region Update world deltatime and point positions
-        global CAMERAPOSITION, CAMERAVELOCITY, timeBetweenFrames, collisions
+        global CAMERAPOSITION, timeBetweenFrames, collisions
         collisions = []
         # CALCULATE WORLD DELTATIME
         self.dT = timeBetweenFrames / 1e9
-        v = np.linalg.norm(np.array(CAMERAVELOCITY))
+        v = np.linalg.norm(np.array(self.cameravelocity))
         gamma = 1/ math.sqrt(1 - (v/LIGHTSPEED) ** 2)
         self.referenceFrameDT = self.dT * gamma
         self.referenceFrameTime += self.referenceFrameDT
@@ -265,7 +266,7 @@ class Renderer:
         if self.cameraforce:
             f = np.array(FORCE)
             if np.linalg.norm(f) != 0:
-                v = np.array(CAMERAVELOCITY)
+                v = np.array(self.cameravelocity)
                 funit = f / np.linalg.norm(f)
                 v_parallel = np.dot(v, funit) * funit
                 v_perp = v - v_parallel
@@ -313,7 +314,6 @@ class Renderer:
                 CAMERAPOSITION = [CAMERAPOSITION[0] + xprime[0], CAMERAPOSITION[1] + xprime[1], CAMERAPOSITION[2] + xprime[2]]
 
                 self.cameravelocity = [vx, vy, vz]
-                CAMERAVELOCITY = self.cameravelocity
 
             else:
                 self.acc = [0,0,0]
@@ -323,7 +323,6 @@ class Renderer:
                 cz += self.referenceFrameDT * float(vz)
                 CAMERAPOSITION = (cx, cy, cz)
                 self.cameravelocity = [vx, vy, vz]
-                CAMERAVELOCITY = self.cameravelocity
         else:
             self.acc = [0,0,0]
         
@@ -332,15 +331,14 @@ class Renderer:
             cz += self.referenceFrameDT * float(vz)
             CAMERAPOSITION = (cx, cy, cz)
             self.cameravelocity = [vx, vy, vz]
-            CAMERAVELOCITY = self.cameravelocity
         self.cspacetimediagram.append((np.linalg.norm(np.array(CAMERAPOSITION) - np.array([0,0,0])) / 299_792_458,self.totaltime))
         #endregion
 
     #region Calculate Length Contraction
     def calculate_length_contraction(self, star_point):
-        global CAMERAPOSITION, CAMERAVELOCITY
+        global CAMERAPOSITION
         velocity = star_point.velocity
-        cameravel = np.array(CAMERAVELOCITY)
+        cameravel = np.array(self.cameravelocity)
         relative_position = star_point.currentposition - np.array(CAMERAPOSITION)
 
         #3-D addition of velocity relativistically (starvel w/ respect to camera)
@@ -370,10 +368,11 @@ class Renderer:
 
     def write_to_json(self):
         with open("simulatorstats.json", "w") as txt:
-            readspheres.json.dump({"CAMERAVELOCITY": CAMERAVELOCITY, "LIGHTSPEED": LIGHTSPEED, "DELTATIME": self.referenceFrameDT, "FRAMERATE": 1/(timeBetweenFrames/1e9), "FORCE": FORCE, "ACC": self.acc, "TRACKEDOBJDT": self.trackedDt, "TRACKEDOBJV": self.trackedV, "MASS": self.cameramass, "TMASS": self.tmass, "CPOINTS": self.cspacetimediagram, "TPOINTS": self.tspacetimediagram}, txt)
+            readspheres.json.dump({"CAMERAVELOCITY": self.cameravelocity, "LIGHTSPEED": LIGHTSPEED, "DELTATIME": self.referenceFrameDT, "FRAMERATE": 1/(timeBetweenFrames/1e9), "FORCE": FORCE, "ACC": self.acc, "TRACKEDOBJDT": self.trackedDt, "TRACKEDOBJV": self.trackedV, "MASS": self.cameramass, "TMASS": self.tmass, "CPOINTS": self.cspacetimediagram, "TPOINTS": self.tspacetimediagram}, txt)
 
     #region Relative position helper function
     def relativeposition(self, point):
+        global CAMERAPOSITION
         px = point.currentposition[0]
         py = point.currentposition[1]
         pz = point.currentposition[2]
@@ -386,7 +385,7 @@ class Renderer:
 
         relative_vector = pointpos - campos
 
-        camvel = np.array(CAMERAVELOCITY)
+        camvel = np.array(self.cameravelocity)
         if np.linalg.norm(camvel) > 1e-10:
             camvhat = camvel / np.linalg.norm(camvel)
         else:
@@ -412,7 +411,7 @@ class Renderer:
         return buf2, tex2
     
     def draw(self):
-        global timeBetweenFrames, frameStartTime, ROTMAT, TRACKED_STAR
+        global timeBetweenFrames, frameStartTime, ROTMAT, TRACKED_STAR, CAMERAPOSITION
         #Update framerate and points
         currentTime = time.time_ns()
         timeBetweenFrames = currentTime - frameStartTime
@@ -482,15 +481,17 @@ class Renderer:
         glUniform1i(self.point_count_loc, N)
         glUniform1f(self.widthloc, SCREEN_SIZE[0])
         glUniform1f(self.heightloc, SCREEN_SIZE[1])
-        glUniform3fv(self.cameraPosLoc, 1, np.array(CAMERAPOSITION) / 1e+12)
+        glUniform3fv(self.cameraPosLoc, 1, np.array(CAMERAPOSITION))
         glUniform3fv(self.cameraAngleLoc, 1, CAMERAROTATION)
         glUniformMatrix3fv(self.matrixLoc, 1, True, ROTMAT)
         glUniform1f(self.tracked_star_loc, TRACKED_STAR)
         glUniform1i(self.position_worldlines_buffer_loc, 2)
         glUniform1i(self.velocity_worldlines_buffer_loc, 3)
         glUniform1i(self.metadata_worldlines_buffer_loc, 4)
-        glUniform1i(self.lightspeed_loc, LIGHTSPEED)
-        glUniform3fv(self.cameravelocity_loc, 1, np.array(CAMERAVELOCITY))
+        glUniform1i(self.num_worldlines_loc, pos_data.shape[0])
+        glUniform1f(self.lightspeed_loc, LIGHTSPEED)
+        glUniform3fv(self.cameravelocity_loc, 1, np.array(self.cameravelocity))
+        glUniform1f(self.currentTimeLoc, self.totaltime)
         self.mesh.draw()
         self.write_to_json()
 

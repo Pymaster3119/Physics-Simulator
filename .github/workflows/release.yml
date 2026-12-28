@@ -55,7 +55,7 @@ jobs:
           mkdir -p release/Scenarios
           cp dist/main* release/${{ matrix.platform.name }}/
           cp -r Scenarios/ release/${{ matrix.platform.name }}/Scenarios
-          cp fragment.txt release/${{ matrix.platform.name }}/
+          cp fragment.frag release/${{ matrix.platform.name }}/
           cp vertex.txt release/${{ matrix.platform.name }}/
           cp collisionshader.txt release/${{ matrix.platform.name }}/ 
           cp updatepoint.txt release/${{ matrix.platform.name }}/

@@ -143,7 +143,7 @@ class TKWindow():
                 self.cameracanvas.draw()
 
         except Exception as e:
-            print(e)
+            pass
         self.root.after(25, self.update_vals)
 
 window = TKWindow()

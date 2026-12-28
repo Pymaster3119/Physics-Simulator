@@ -187,8 +187,11 @@ class PointsUpdater:
 
             if collisionsindeces[idx] != -1:
                 #end current collision and move onto the next
-                i.history[len(i.history) - 1]["end_time"] = currentTime
-                i.history.append({"position": np.array([x,y,z]) - i.velocity * collisions[collisionsindeces[idx]][1], "velocity": np.array(stars[idx]['vel']), "start_time": currentTime, "end_time": -1})
+                i.history[len(i.history) - 1]["end_time"] = currentTime - referenceFrameDT + collisions[collisionsindeces[idx]][1]
+                i.history.append({"position": np.array([x,y,z]) + i.velocity * collisions[collisionsindeces[idx]][1], "velocity": np.array(stars[idx]['vel']), "start_time": currentTime - referenceFrameDT + collisions[collisionsindeces[idx]][1], "end_time": -1})
+                print("Previous segment:", i.history[-2])
+                print("New segment:", i.history[-1])
+                print("Radius:", i.radius)
             if i.tracked:
                 self.trackedDt = measuredvelocities[idx][3].item()
                 self.trackedV = np.linalg.norm(stars[idx]["vel"]).item()
