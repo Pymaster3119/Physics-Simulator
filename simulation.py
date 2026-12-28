@@ -108,8 +108,13 @@ class Renderer:
         self.matrixLoc = glGetUniformLocation(self.shader, "u_rotation_matrix")
         self.point_count_loc = glGetUniformLocation(self.shader, "u_pointCount")
         self.point_buffer_loc = glGetUniformLocation(self.shader, "u_points_tex")
+        self.position_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_position_worldlines")
+        self.velocity_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_velocity_worldlines")
+        self.metadata_worldlines_buffer_loc = glGetUniformLocation(self.shader, "u_metadata_worldlines")
         self.velocity_buffer_loc = glGetUniformLocation(self.shader, "u_star_velocities")
         self.tracked_star_loc = glGetUniformLocation(self.shader, "u_trackedStar")
+        self.lightspeed_loc = glGetUniformLocation(self.shader, "u_lightspeed")
+        self.cameravelocity_loc=glGetUniformLocation(self.shader, "u_cameravelocity")
         self.cameramass, self.cameravelocity, self.cameraforce, MAX_FORCE = readspheres.read_cam()
         #endregion
         #region Simulation constants
@@ -338,7 +343,7 @@ class Renderer:
         cameravel = np.array(CAMERAVELOCITY)
         relative_position = star_point.currentposition - np.array(CAMERAPOSITION)
 
-        #3-D addition of forces relativistically
+        #3-D addition of velocity relativistically (starvel w/ respect to camera)
         v = cameravel/np.linalg.norm(cameravel)
         starvelparalel = np.dot(velocity, v)
         relativeparalelvel = (starvelparalel - np.linalg.norm(cameravel)) / (1 - (starvelparalel * np.linalg.norm(cameravel))/(LIGHTSPEED**2))
@@ -396,6 +401,16 @@ class Renderer:
     #endregion
 
     #region Interface with raytracer to draw output
+    def upload_texture_buffer(self, data, texture_unit):
+        buf2 = glGenBuffers(1)
+        glBindBuffer(GL_TEXTURE_BUFFER, buf2)
+        glBufferData(GL_TEXTURE_BUFFER, data.nbytes, data, GL_STATIC_DRAW)
+        tex2 = glGenTextures(1)
+        glActiveTexture(GL_TEXTURE0 + texture_unit)
+        glBindTexture(GL_TEXTURE_BUFFER, tex2)
+        glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, buf2)
+        return buf2, tex2
+    
     def draw(self):
         global timeBetweenFrames, frameStartTime, ROTMAT, TRACKED_STAR
         #Update framerate and points
@@ -422,9 +437,27 @@ class Renderer:
 
         #Populate the distances matrix & upload to GPU
         distances = [self.calculate_length_contraction(i) for i in self.points]
-        # Upload distances (vx, vy, vz, gamma) as a texture buffer — DO NOT divide by 1e12
+        # Upload distances (vx, vy, vz, gamma) as a texture buffer
         dist_data = np.array(distances, dtype=np.float32)
         dist_data = dist_data.reshape((-1,4))
+
+        #Populate worldline matrices and upload to GPU
+        positions = []
+        velocities = []
+        metadata = []
+
+        for idx1, i in enumerate(self.points):
+            for idx2 in range(len(i.history)):
+                j = i.history[idx2]
+                positions.append((j["position"][0].item(),j["position"][1].item(),j["position"][2].item(),j["start_time"]))
+                velocities.append((j["velocity"][0].item(),j["velocity"][1].item(),j["velocity"][2].item(),j["end_time"]))
+                metadata.append((idx1,idx2,len(i.history),i.radius))
+        pos_data = np.array(positions, dtype=np.float32)
+        pos_data = pos_data.reshape((-1,4))
+        vel_data = np.array(velocities, dtype=np.float32)
+        vel_data = vel_data.reshape((-1,4))
+        meta_data = np.array(metadata, dtype=np.float32)
+        meta_data = meta_data.reshape((-1,4))
 
         buf2 = glGenBuffers(1)
         glBindBuffer(GL_TEXTURE_BUFFER, buf2)
@@ -435,6 +468,10 @@ class Renderer:
         glActiveTexture(GL_TEXTURE0 + texture_unit2)
         glBindTexture(GL_TEXTURE_BUFFER, tex2)
         glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, buf2)
+
+        pos_buffer, pos_texture = self.upload_texture_buffer(pos_data, 2)
+        vel_buffer, vel_texture = self.upload_texture_buffer(vel_data, 3)
+        meta_buffer, meta_texture = self.upload_texture_buffer(meta_data, 4)
 
         glClear(GL_COLOR_BUFFER_BIT)
         glUseProgram(self.shader)
@@ -449,6 +486,11 @@ class Renderer:
         glUniform3fv(self.cameraAngleLoc, 1, CAMERAROTATION)
         glUniformMatrix3fv(self.matrixLoc, 1, True, ROTMAT)
         glUniform1f(self.tracked_star_loc, TRACKED_STAR)
+        glUniform1i(self.position_worldlines_buffer_loc, 2)
+        glUniform1i(self.velocity_worldlines_buffer_loc, 3)
+        glUniform1i(self.metadata_worldlines_buffer_loc, 4)
+        glUniform1i(self.lightspeed_loc, LIGHTSPEED)
+        glUniform3fv(self.cameravelocity_loc, 1, np.array(CAMERAVELOCITY))
         self.mesh.draw()
         self.write_to_json()
 
