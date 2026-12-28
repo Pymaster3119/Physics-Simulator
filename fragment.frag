@@ -291,7 +291,7 @@ void main() {
     if (first_hit_time != -1.0) {
         vec3 normal = (closest_intersection - closest_center) / length(closest_intersection - closest_center);
         vec3 lightDir = customNormalize(vec3(1.0, 1.0, -1.0));
-        float color = max(0.0, customDot(normal, lightDir)) + 0.1;
+        float color = (1-max(0.0, abs(dot(normal, lightDir)))) + 0.1;
         if (u_trakedStar != intersection_index) { screen_color = vec4(color,color,color,1);}
         else { screen_color = vec4(color,0,0,1);}
     } 

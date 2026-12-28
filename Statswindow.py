@@ -27,11 +27,11 @@ class TKWindow():
         self.mainframe.pack()
         self.mainstatsframe = CTkFrame(self.mainframe, fg_color="transparent")
         self.mainstatsframe.grid(row=0)
-        CTkLabel(self.mainstatsframe, textvariable=self.velocity).grid(row=0, column=0, columnspan=1, sticky="ew")
-        CTkLabel(self.mainstatsframe, textvariable=self.dt).grid(row=1, column=0, columnspan=1, sticky="ew")
-        CTkLabel(self.mainstatsframe, textvariable=self.framerate).grid(row=2, column=0, columnspan=1, sticky="ew")
-        CTkLabel(self.mainstatsframe, textvariable=self.force).grid(row=3, column=0, columnspan=1, sticky="ew")
-        CTkLabel(self.mainstatsframe, textvariable=self.acc).grid(row=4, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, text_color="#E5EDF8", textvariable=self.velocity).grid(row=0, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, text_color="#E5EDF8", textvariable=self.dt).grid(row=1, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, text_color="#E5EDF8", textvariable=self.framerate).grid(row=2, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, text_color="#E5EDF8", textvariable=self.force).grid(row=3, column=0, columnspan=1, sticky="ew")
+        CTkLabel(self.mainstatsframe, text_color="#E5EDF8", textvariable=self.acc).grid(row=4, column=0, columnspan=1, sticky="ew")
         self.trackingframe = CTkFrame(self.mainframe, fg_color="transparent")
         self.cameracanvas = None
         self.cfig = None
@@ -45,7 +45,7 @@ class TKWindow():
             ["Energy", "0.0", "0.0"]
         ]
 
-        self.table = CTkTable.CTkTable(master=self.trackingframe, row = 5, column=3, values=values, colors=["#1D2B40", "#182438"], header_color="#345B91")
+        self.table = CTkTable.CTkTable(master=self.trackingframe, row = 5, column=3, values=values, colors=["#1D2B40", "#182438"], header_color="#345B91", text_color="#E5EDF8")
         self.table.grid(row=0, column = 0, columnspan = 2, sticky="ew", pady=6, padx=6)
 
         self.trackingframe.grid(row=1, pady = 6, padx = 6)
@@ -80,18 +80,19 @@ class TKWindow():
                             return
                                    
             velnew = np.linalg.norm(np.array(CAMERAVELOCITY))
-            self.velocity.set(f"{velnew} meters per second")
-            self.dt.set(f"1 second for you is {dT * framerate} seconds in a stationary reference frame")
-            self.framerate.set(f"Running at {framerate} frames per second")
+            self.velocity.set(f"{round(velnew,3)} meters per second")
+            self.dt.set(f"1 second for you is {round(dT * framerate,3)} seconds in a stationary reference frame")
+            self.framerate.set(f"Running at {framerate:.0f} frames per second")
             self.force.set(f"Force of {force} applied")
             self.acc.set(f"Acceleration of {acc}")
-            self.table.insert(1,2,f"{todt * framerate} seconds")
+            self.table.insert(1,2,f"{round(todt * framerate,3)} seconds")
             cgamma = 1/math.sqrt(1- (velnew / LIGHTSPEED)**2)
             tgamma = 1/math.sqrt(1- (tov / LIGHTSPEED)**2)
-            self.table.insert(3,1,f"{velnew * mass * cgamma} Newton-seconds")
-            self.table.insert(3,2,f"{tov * tmass * tgamma} Newton-seconds")
-            self.table.insert(4,1,f"{(cgamma - 1) * mass * LIGHTSPEED**2} Joules")
-            self.table.insert(4,2,f"{(tgamma - 1) * tmass * LIGHTSPEED**2} Joules")
+            self.table.insert(3,1,f"{round(velnew * mass * cgamma,3)} Newton-seconds")
+            self.table.insert(3,2,f"{round(tov * tmass * tgamma,3)} Newton-seconds")
+            self.table.insert(4,1,f"{round((cgamma - 1) * mass * LIGHTSPEED**2,3)} Joules")
+            self.table.insert(4,2,f"{round((tgamma - 1) * tmass * LIGHTSPEED**2,3)} Joules")
+            self.table.insert(2,1,f"{round(velnew/LIGHTSPEED,3)}")
 
             #Plot space-time diagram
             c_x = [i[0] for i in cpoints]
