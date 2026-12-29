@@ -105,34 +105,37 @@ vec3 calculate_intersection(vec3 worldRay, vec3 point, float radius, int i) {
     vec3 untransformed = intparallel / gamma + intperpendicular;
     return point + untransformed;
 }
-
-vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
+vec3 ray_with_respect_to_star(vec3 star_velocity, vec3 ray_velocity, vec3 transform1)
 {
-    //Ray velocity w/respect to stationary
-    vec3 v = vec3(1,0,0);
-    if (length(u_cameravelocity) > 1e-10)
-    {
-        v = u_cameravelocity / length(u_cameravelocity);
-    }
-    float rayvelparallel = dot(ray_velocity, v);
-    float relativeparalelvel = (rayvelparallel - length(u_cameravelocity)) / (1 + (rayvelparallel * length(u_cameravelocity))/(u_lightspeed * u_lightspeed));
-    vec3 rayvelperp = ray_velocity - rayvelparallel * v;
-    float gammav = 1 / sqrt(1 - (dot(u_cameravelocity, u_cameravelocity) / (u_lightspeed * u_lightspeed)));
-    vec3 relativeperpvel = rayvelperp / (gammav * (1 - (rayvelparallel * length(u_cameravelocity))/(u_lightspeed * u_lightspeed)));
-    vec3 transform1 = relativeparalelvel * v + relativeperpvel;
-
     //Ray velocity w/respect to star
-    v = vec3(1,0,0);
+    vec3 v = vec3(1,0,0);
     if (length(star_velocity) > 1e-10)
     {
         v = star_velocity / length(star_velocity);
     }
-    rayvelparallel = dot(transform1, v);//
-    relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
-    rayvelperp = transform1 - rayvelparallel * v;//
-    gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));//
-    relativeperpvel = rayvelperp / (gammav * (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
+    float rayvelparallel = dot(transform1, v);//
+    float relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
+    vec3 rayvelperp = transform1 - rayvelparallel * v;//
+    float gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));//
+    vec3 relativeperpvel = rayvelperp / (gammav * (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
     return relativeparalelvel * v + relativeperpvel;
+}
+
+vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
+{
+    float cam_speed = length(u_cameravelocity);
+    vec3 v = (cam_speed > 1e-10) ? (u_cameravelocity / cam_speed) : vec3(1.0, 0.0, 0.0);
+
+    float rayvelparallel = dot(ray_velocity, v);
+    float denom = 1.0 - (rayvelparallel * cam_speed) / (u_lightspeed * u_lightspeed);
+    float relativeparalelvel = (rayvelparallel - cam_speed) / denom;
+
+    vec3 rayvelperp = ray_velocity - rayvelparallel * v;
+    float gammav = 1.0 / sqrt(1.0 - (cam_speed * cam_speed) / (u_lightspeed * u_lightspeed));
+    vec3 relativeperpvel = rayvelperp / (gammav * denom);
+
+    vec3 transform1 = relativeparalelvel * v + relativeperpvel;
+    return ray_with_respect_to_star(star_velocity, ray_velocity, transform1);
 }
 
 vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_velocity, float time0, inout float outputtime)
@@ -148,7 +151,7 @@ vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_
 
     vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
     vec3 r_perp = relative_vector - r_parallel;
-    vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
+    vec3 transformed = gamma * (r_parallel - star_velocity * deltatime) + r_perp;
 
     outputtime = gamma * (deltatime - dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
     return transformed;
@@ -163,13 +166,13 @@ vec3 transform_into_stationary_frame(vec3 point, vec3 star_velocity, float time0
     if (length(star_velocity) > 1e-10){
         star_hat = star_velocity / length(star_velocity);
     }
-    float gamma = 1 / sqrt(1 - ((length(star_velocity)* length(u_cameravelocity))/(u_lightspeed * u_lightspeed)));
+    float gamma = 1 / sqrt(1 - ((length(star_velocity)* length(star_velocity))/(u_lightspeed * u_lightspeed)));
 
     vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
     vec3 r_perp = relative_vector - r_parallel;
     vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
 
-    outputtime = gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
+    outputtime = time0 + gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
     return transformed;
 }
 
@@ -263,12 +266,13 @@ void main() {
 
         //transform into star space
         vec3 ray_velocity_transformed = convert_ray_velocity(velocity, worldRay * u_lightspeed);
+        if (abs(length(ray_velocity_transformed) / u_lightspeed - 1) > 0.1) {screen_color = vec4(0,0,1,1); return;}
         float transformed_starttime = 0;
         vec3 transformed_camerapos = calculate_camera_position(start_pos, velocity, worldRay * u_lightspeed,start_time, transformed_starttime);
         float deltatime = calculate_intersection_time(ray_velocity_transformed, transformed_camerapos, radius);
         if (deltatime != -1.0f)
         {
-            float collision_time_starframe = transformed_starttime + deltatime;
+            float collision_time_starframe = transformed_starttime - deltatime;
             //transform back
             float speed = length(velocity);
             float gamma = 1.0 / sqrt(1.0 - (speed * speed / (u_lightspeed * u_lightspeed)));
