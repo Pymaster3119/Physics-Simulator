@@ -127,10 +127,10 @@ vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
     {
         v = star_velocity / length(star_velocity);
     }
-    rayvelparallel = dot(transform1, v);
-    relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 - (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
-    rayvelperp = transform1 - rayvelparallel * v;
-    gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));
+    rayvelparallel = dot(transform1, v);//
+    relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
+    rayvelperp = transform1 - rayvelparallel * v;//
+    gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));//
     relativeperpvel = rayvelperp / (gammav * (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
     return relativeparalelvel * v + relativeperpvel;
 }
@@ -138,7 +138,7 @@ vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
 vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_velocity, float time0, inout float outputtime)
 {
     //Convert camera position from stationary reference frame to star
-    vec3 relative_vector = u_cameraPos-star_position;
+    vec3 relative_vector = u_cameraPos-star_position;//
     vec3 star_hat = vec3(1,0,0);
     float deltatime = u_currentTime - time0;
     if (length(star_velocity) > 1e-10){
@@ -148,7 +148,7 @@ vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_
 
     vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
     vec3 r_perp = relative_vector - r_parallel;
-    vec3 transformed = gamma * (r_parallel - star_velocity * deltatime) + r_perp;
+    vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
 
     outputtime = gamma * (deltatime - dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
     return transformed;
@@ -291,7 +291,7 @@ void main() {
     if (first_hit_time != -1.0) {
         vec3 normal = (closest_intersection - closest_center) / length(closest_intersection - closest_center);
         vec3 lightDir = customNormalize(vec3(1.0, 1.0, -1.0));
-        float color = (1-max(0.0, abs(dot(normal, lightDir)))) + 0.1;
+        float color = max(0.0, customDot(normal, lightDir)) + 0.1;
         if (u_trakedStar != intersection_index) { screen_color = vec4(color,color,color,1);}
         else { screen_color = vec4(color,0,0,1);}
     } 

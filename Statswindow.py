@@ -7,6 +7,9 @@ from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import CTkTable
 
+def roundf(num, numdecimals):
+    return math.floor(num * 10**numdecimals) / (10**numdecimals)
+
 class TKWindow():
     def __init__(self):
         self.root = CTk(fg_color="#101827")
@@ -80,7 +83,7 @@ class TKWindow():
                             return
                                    
             velnew = np.linalg.norm(np.array(CAMERAVELOCITY))
-            self.velocity.set(f"{round(velnew,3)} meters per second")
+            self.velocity.set(f"{roundf(velnew,3)} meters per second")
             self.dt.set(f"1 second for you is {round(dT * framerate,3)} seconds in a stationary reference frame")
             self.framerate.set(f"Running at {framerate:.0f} frames per second")
             self.force.set(f"Force of {force} applied")
@@ -88,11 +91,11 @@ class TKWindow():
             self.table.insert(1,2,f"{round(todt * framerate,3)} seconds")
             cgamma = 1/math.sqrt(1- (velnew / LIGHTSPEED)**2)
             tgamma = 1/math.sqrt(1- (tov / LIGHTSPEED)**2)
-            self.table.insert(3,1,f"{round(velnew * mass * cgamma,3)} Newton-seconds")
-            self.table.insert(3,2,f"{round(tov * tmass * tgamma,3)} Newton-seconds")
-            self.table.insert(4,1,f"{round((cgamma - 1) * mass * LIGHTSPEED**2,3)} Joules")
-            self.table.insert(4,2,f"{round((tgamma - 1) * tmass * LIGHTSPEED**2,3)} Joules")
-            self.table.insert(2,1,f"{round(velnew/LIGHTSPEED,3)}")
+            self.table.insert(3,1,f"{roundf(velnew * mass * cgamma,3)} Newton-seconds")
+            self.table.insert(3,2,f"{roundf(tov * tmass * tgamma,3)} Newton-seconds")
+            self.table.insert(4,1,f"{roundf((cgamma - 1) * mass * LIGHTSPEED**2,3)} Joules")
+            self.table.insert(4,2,f"{roundf((tgamma - 1) * tmass * LIGHTSPEED**2,3)} Joules")
+            self.table.insert(2,1,f"{roundf(velnew/LIGHTSPEED,3)}")
 
             #Plot space-time diagram
             c_x = [i[0] for i in cpoints]

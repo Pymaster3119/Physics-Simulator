@@ -18,6 +18,7 @@ import updatepoints
 
 #region CONFIG
 SCREEN_SIZE = (500, 500)
+HUD_SIZE = (SCREEN_SIZE[0] * 0.5, SCREEN_SIZE[1] * 0.2)
 
 WINDOW_CREATION_FLAGS = pg.OPENGL | pg.DOUBLEBUF
 FRAMERATE = 60
@@ -50,6 +51,9 @@ pg.display.gl_set_attribute(pg.GL_CONTEXT_PROFILE_MASK, pg.GL_CONTEXT_PROFILE_CO
 pg.mouse.set_visible(False)
 screen = pg.display.set_mode(SCREEN_SIZE, WINDOW_CREATION_FLAGS)
 clock = pg.time.Clock()
+pg.font.init()
+hud_surface = pg.Surface(HUD_SIZE, pg.SRCALPHA)
+font = pg.font.SysFont("Arial", 20, bold=True)
 #endregion
 
 #region Pygame shader creation function
@@ -117,6 +121,38 @@ class Renderer:
         self.cameravelocity_loc=glGetUniformLocation(self.shader, "u_cameravelocity")
         self.currentTimeLoc = glGetUniformLocation(self.shader, "u_currentTime")
         self.cameramass, self.cameravelocity, self.cameraforce, MAX_FORCE = readspheres.read_cam()
+        self.hud_tex = glGenTextures(1)
+        glBindTexture(GL_TEXTURE_2D, self.hud_tex)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        #endregion
+
+        #region Initialize HUD
+        self.hud_shader = make_shader("hud.vert", "hud.frag")
+        self.hud_texture_loc = glGetUniformLocation(self.hud_shader,"u_hudTexture")
+
+        self.hud_vao = glGenVertexArrays(1)
+        self.hud_vbo = glGenBuffers(1)
+
+        hud_vertices = np.array([
+            -0.96, -0.96,     0.0, 0.0,
+            -0.04, -0.96,     1.0, 0.0,
+            -0.04, -0.76,     1.0, 1.0,
+
+            -0.96, -0.96,     0.0, 0.0,
+            -0.04, -0.76,     1.0, 1.0,
+            -0.96, -0.76,     0.0, 1.0], dtype=np.float32)
+
+        glBindVertexArray(self.hud_vao)
+        glBindBuffer(GL_ARRAY_BUFFER, self.hud_vbo)
+
+        glBufferData(GL_ARRAY_BUFFER, hud_vertices.nbytes, hud_vertices, GL_STATIC_DRAW)
+
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(0))
+        glEnableVertexAttribArray(0)
+
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 16, ctypes.c_void_p(8))
+        glEnableVertexAttribArray(1)
         #endregion
         #region Simulation constants
         self.points = readspheres.get_full_points()
@@ -422,7 +458,7 @@ class Renderer:
         N = len(self.points)
         points = [self.relativeposition(i) for i in self.points]
         data = np.array(points, dtype=np.float64)
-        data = data / 1e12
+        data = data
         data = data.astype(np.float32)
         buf = glGenBuffers(1)
         glBindBuffer(GL_TEXTURE_BUFFER, buf)
@@ -446,6 +482,8 @@ class Renderer:
         metadata = []
 
         for idx1, i in enumerate(self.points):
+            if idx1 == 0:
+                print(i.history)
             for idx2 in range(len(i.history)):
                 j = i.history[idx2]
                 positions.append((j["position"][0].item(),j["position"][1].item(),j["position"][2].item(),j["start_time"]))
@@ -457,6 +495,7 @@ class Renderer:
         vel_data = vel_data.reshape((-1,4))
         meta_data = np.array(metadata, dtype=np.float32)
         meta_data = meta_data.reshape((-1,4))
+        print(vel_data)
 
         buf2 = glGenBuffers(1)
         glBindBuffer(GL_TEXTURE_BUFFER, buf2)
@@ -484,7 +523,7 @@ class Renderer:
         glUniform3fv(self.cameraPosLoc, 1, np.array(CAMERAPOSITION))
         glUniform3fv(self.cameraAngleLoc, 1, CAMERAROTATION)
         glUniformMatrix3fv(self.matrixLoc, 1, True, ROTMAT)
-        glUniform1f(self.tracked_star_loc, TRACKED_STAR)
+        glUniform1i(self.tracked_star_loc, TRACKED_STAR)
         glUniform1i(self.position_worldlines_buffer_loc, 2)
         glUniform1i(self.velocity_worldlines_buffer_loc, 3)
         glUniform1i(self.metadata_worldlines_buffer_loc, 4)
@@ -495,10 +534,61 @@ class Renderer:
         self.mesh.draw()
         self.write_to_json()
 
+        #region Generate HUD
+        self.update_HUD()
+
+        raw_data = pg.image.tostring(hud_surface, "RGBA", True)
+        glBindTexture(GL_TEXTURE_2D, self.hud_tex)
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA,
+            HUD_SIZE[0],
+            HUD_SIZE[1],
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            raw_data,
+        )
+        glUseProgram(self.hud_shader)
+
+        glDisable(GL_DEPTH_TEST)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D, self.hud_tex)
+
+        glUniform1i(self.hud_texture_loc, 0)
+
+        glBindVertexArray(self.hud_vao)
+        glDrawArrays(GL_TRIANGLES, 0, 6)
+
+        glBindVertexArray(0)
+        glUseProgram(0)
+
+        #glDisable(GL_BLEND)
+        #glEnable(GL_DEPTH_TEST)
+        
+        #endregion
+
     def destroy(self):
         self.mesh.destroy()
         glDeleteProgram(self.shader)
+        glDeleteVertexArrays(1, [self.hud_vao])
+        glDeleteBuffers(1, [self.hud_vbo])
+        glDeleteProgram(self.hud_shader)
+        glDeleteTextures(1, [self.hud_tex])
     #endregion
+    def update_HUD(self):
+        hud_surface.fill((0, 0, 0, 0))
+
+        text_surf = font.render(f"Speed: {math.floor(np.linalg.norm(np.array(self.cameravelocity)) / LIGHTSPEED * 1000) / 1000}c", True, (255, 255, 255))
+        hud_surface.blit(text_surf, (10, 5))
+
+        bar_x, bar_y, bar_w, bar_h = 10, 35, 230, 20
+        pg.draw.rect(hud_surface, (50, 50, 50, 200), (bar_x, bar_y, bar_w, bar_h))
+        pg.draw.rect(hud_surface, (0, 0, 100, 255), (bar_x + 2, bar_y+2, int((bar_w-4) * np.linalg.norm(np.array(self.cameravelocity)) / LIGHTSPEED), bar_h - 4)) 
 
 #region Pygame interface
 running = True
