@@ -115,7 +115,7 @@ vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
         v = u_cameravelocity / length(u_cameravelocity);
     }
     float rayvelparallel = dot(ray_velocity, v);
-    float relativeparalelvel = (rayvelparallel - length(u_cameravelocity)) / (1 + (rayvelparallel * length(u_cameravelocity))/(u_lightspeed * u_lightspeed));
+    float relativeparalelvel = (rayvelparallel - length(u_cameravelocity)) / (1 - (rayvelparallel * length(u_cameravelocity))/(u_lightspeed * u_lightspeed));
     vec3 rayvelperp = ray_velocity - rayvelparallel * v;
     float gammav = 1 / sqrt(1 - (dot(u_cameravelocity, u_cameravelocity) / (u_lightspeed * u_lightspeed)));
     vec3 relativeperpvel = rayvelperp / (gammav * (1 - (rayvelparallel * length(u_cameravelocity))/(u_lightspeed * u_lightspeed)));
@@ -130,8 +130,8 @@ vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
     rayvelparallel = dot(transform1, v);
     relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 - (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
     rayvelperp = transform1 - rayvelparallel * v;
-    gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));
-    relativeperpvel = rayvelperp / (gammav * (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
+    gammav = 1 / sqrt(1 + (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));
+    relativeperpvel = rayvelperp / (gammav * (1 - (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
     return relativeparalelvel * v + relativeperpvel;
 }
 
@@ -157,19 +157,19 @@ vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_
 vec3 transform_into_stationary_frame(vec3 point, vec3 star_velocity, float time0, inout float outputtime)
 {
     //Convert from star frame to stationary reference frame
-    vec3 relative_vector = point - u_cameraPos;
+    vec3 relative_vector = point;
     vec3 star_hat = vec3(1,0,0);
-    float deltatime = u_currentTime - time0;
+    float deltatime = time0;
     if (length(star_velocity) > 1e-10){
         star_hat = star_velocity / length(star_velocity);
     }
-    float gamma = 1 / sqrt(1 - ((length(star_velocity)* length(u_cameravelocity))/(u_lightspeed * u_lightspeed)));
+    float gamma = 1 / sqrt(1 - ((length(star_velocity)* length(star_velocity))/(u_lightspeed * u_lightspeed)));
 
     vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
     vec3 r_perp = relative_vector - r_parallel;
     vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
 
-    outputtime = gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed));
+    outputtime = gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed)) + time0;
     return transformed;
 }
 
@@ -248,6 +248,7 @@ void main() {
     int intersection_index = -1;
     vec3 closest_intersection = vec3(0,0,0);
     vec3 closest_center = vec3(0,0,0);
+    vec3 intersection_local = vec3(0,0,0);
     for (int i = 0; i < u_numSegments; i++){
         //Unpack textures
         vec4 positionb = texelFetch(u_position_worldlines, i);
@@ -268,7 +269,7 @@ void main() {
         float deltatime = calculate_intersection_time(ray_velocity_transformed, transformed_camerapos, radius);
         if (deltatime != -1.0f)
         {
-            float collision_time_starframe = transformed_starttime + deltatime;
+            float collision_time_starframe = transformed_starttime - deltatime;
             //transform back
             float speed = length(velocity);
             float gamma = 1.0 / sqrt(1.0 - (speed * speed / (u_lightspeed * u_lightspeed)));
@@ -277,13 +278,20 @@ void main() {
             {
                 segment_duration = (end_time - start_time) / gamma;
             }
-            if (collision_time_starframe >= 0.0 && (collision_time_starframe <= segment_duration|| segment_duration < 0.0))
+            if (collision_time_starframe < 0.0)
+                continue;
+
+            if (segment_duration >= 0.0 &&
+                collision_time_starframe > segment_duration + 1e-6)
+                continue;
+
+            if (collision_time_starframe < first_hit_time || first_hit_time < 0.0)
             {
                 first_hit_time = collision_time_starframe;
-                closest_intersection = ray_velocity_transformed * first_hit_time;
+                intersection_local = ray_velocity_transformed * deltatime + transformed_camerapos;
                 float temp = 0.0;
                 closest_center = transform_into_stationary_frame(vec3(0,0,0), velocity, 0.0, temp);
-                closest_intersection = transform_into_stationary_frame(closest_intersection, vec3(0,0,0), 0.0, temp);
+                closest_intersection = transform_into_stationary_frame(intersection_local, vec3(0,0,0), 0.0, temp);
                 intersection_index = int(starindex);
             }
         }
@@ -291,7 +299,17 @@ void main() {
     if (first_hit_time != -1.0) {
         vec3 normal = (closest_intersection - closest_center) / length(closest_intersection - closest_center);
         vec3 lightDir = customNormalize(vec3(1.0, 1.0, -1.0));
-        float color = max(0.0, customDot(normal, lightDir)) + 0.1;
+        float color = max(0.0, customDot(normal, lightDir));
+        float squaresize = 0.5;
+        vec3 temp = normalize(intersection_local);
+        int checkerboard = (
+            int(floor(temp.x / squaresize)) +
+            int(floor(temp.y / squaresize)) +
+            int(floor(temp.z / squaresize))
+        ) % 2;
+
+        if (checkerboard < 0) checkerboard += 2;
+        color = float(checkerboard) * 0.8 + 0.1;
         if (u_trakedStar != intersection_index) { screen_color = vec4(color,color,color,1);}
         else { screen_color = vec4(color,0,0,1);}
     } 
