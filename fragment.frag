@@ -302,16 +302,15 @@ void main() {
         vec3 normal = (closest_intersection - closest_center) / length(closest_intersection - closest_center);
         vec3 lightDir = customNormalize(vec3(1.0, 1.0, -1.0));
         float color = max(0.0, customDot(normal, lightDir));
-        float squaresize = 0.5;
         vec3 temp = normalize(intersection_local);
         int checkerboard = (
-            int(floor(temp.x / squaresize)) +
-            int(floor(temp.y / squaresize)) +
-            int(floor(temp.z / squaresize))
+            int(floor(temp.x / 0.5)) +
+            int(floor(temp.y / 0.5)) +
+            int(floor(temp.z / 0.5))
         ) % 2;
 
         if (checkerboard < 0) checkerboard += 2;
-        color = float(checkerboard) * 0.8 + 0.1;
+        color = 0.8 * color + float(checkerboard) * 0.2 + 0.1;
         if (u_trakedStar != intersection_index) { screen_color = vec4(color,color,color,1);}
         else { screen_color = vec4(color,0,0,1);}
     } 
