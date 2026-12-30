@@ -278,18 +278,15 @@ void main() {
             {
                 segment_duration = (end_time - start_time) / gamma;
             }
-            if (collision_time_starframe < 0.0)
-                continue;
-
-            if (segment_duration >= 0.0 &&
-                collision_time_starframe > segment_duration + 1e-6)
-                continue;
 
             vec3 hit_local = ray_velocity_transformed * deltatime + transformed_camerapos;
             float hit_time_stationary = 0.0;
             vec3 hit_stationary = transform_into_stationary_frame(hit_local, start_pos, velocity, start_time, collision_time_starframe, hit_time_stationary);
             float travel_time = u_currentTime - hit_time_stationary;
-
+            if (hit_time_stationary - start_time < 1e-3)
+                continue;
+            if (end_time != -1.0 && hit_time_stationary > end_time + 1e-3)
+                continue;
             if (travel_time >= 0.0 && (travel_time < first_hit_time || first_hit_time < 0.0))
             {
                 first_hit_time = travel_time;
