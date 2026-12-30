@@ -12,7 +12,8 @@ class Point:
         self.tracked = tracked
         self.measuredvelocity = np.array([0,0,0])
         v = np.array(self.parseVelocities(velocity))
-        self.history = [{"position": np.array([x,y,z]), "velocity": v, "start_time": 0, "end_time": -1}]
+        st = -10000
+        self.history = [{"position": np.array([x,y,z]) + v*st, "velocity": v, "start_time": st, "end_time": -1}]
         #if end time is -1, that means the segment is ongoing
 
     def parseVelocities(self, str):
