@@ -128,10 +128,10 @@ vec3 convert_ray_velocity(vec3 star_velocity, vec3 ray_velocity)
         v = star_velocity / length(star_velocity);
     }
     rayvelparallel = dot(transform1, v);
-    relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 - (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed));
+    relativeparalelvel = (rayvelparallel + length(star_velocity)) / (1 + (rayvelparallel * length(star_velocity)) / (u_lightspeed * u_lightspeed));
     rayvelperp = transform1 - rayvelparallel * v;
-    gammav = 1 / sqrt(1 + (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));
-    relativeperpvel = rayvelperp / (gammav * (1 - (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
+    gammav = 1 / sqrt(1 - (dot(star_velocity, star_velocity) / (u_lightspeed * u_lightspeed)));
+    relativeperpvel = rayvelperp / (gammav * (1 + (rayvelparallel * length(star_velocity))/(u_lightspeed * u_lightspeed)));
     return relativeparalelvel * v + relativeperpvel;
 }
 
@@ -154,12 +154,12 @@ vec3 calculate_camera_position(vec3 star_position, vec3 star_velocity, vec3 ray_
     return transformed;
 }
 
-vec3 transform_into_stationary_frame(vec3 point, vec3 star_velocity, float time0, inout float outputtime)
+vec3 transform_into_stationary_frame(vec3 point, vec3 start_pos, vec3 star_velocity, float time0, float star_time, inout float outputtime)
 {
     //Convert from star frame to stationary reference frame
     vec3 relative_vector = point;
     vec3 star_hat = vec3(1,0,0);
-    float deltatime = time0;
+    float deltatime = star_time;
     if (length(star_velocity) > 1e-10){
         star_hat = star_velocity / length(star_velocity);
     }
@@ -167,7 +167,7 @@ vec3 transform_into_stationary_frame(vec3 point, vec3 star_velocity, float time0
 
     vec3 r_parallel = dot(relative_vector, star_hat) * star_hat;
     vec3 r_perp = relative_vector - r_parallel;
-    vec3 transformed = gamma * (r_parallel + star_velocity * deltatime) + r_perp;
+    vec3 transformed = start_pos + gamma * (r_parallel + star_velocity * deltatime) + r_perp;
 
     outputtime = gamma * (deltatime + dot(star_velocity, relative_vector) / (u_lightspeed * u_lightspeed)) + time0;
     return transformed;
@@ -285,13 +285,18 @@ void main() {
                 collision_time_starframe > segment_duration + 1e-6)
                 continue;
 
-            if (collision_time_starframe < first_hit_time || first_hit_time < 0.0)
+            vec3 hit_local = ray_velocity_transformed * deltatime + transformed_camerapos;
+            float hit_time_stationary = 0.0;
+            vec3 hit_stationary = transform_into_stationary_frame(hit_local, start_pos, velocity, start_time, collision_time_starframe, hit_time_stationary);
+            float travel_time = u_currentTime - hit_time_stationary;
+
+            if (travel_time >= 0.0 && (travel_time < first_hit_time || first_hit_time < 0.0))
             {
-                first_hit_time = collision_time_starframe;
-                intersection_local = ray_velocity_transformed * deltatime + transformed_camerapos;
+                first_hit_time = travel_time;
+                intersection_local = hit_local;
                 float temp = 0.0;
-                closest_center = transform_into_stationary_frame(vec3(0,0,0), velocity, 0.0, temp);
-                closest_intersection = transform_into_stationary_frame(intersection_local, vec3(0,0,0), 0.0, temp);
+                closest_center = transform_into_stationary_frame(vec3(0,0,0), start_pos, velocity, start_time, collision_time_starframe, temp);
+                closest_intersection = hit_stationary;
                 intersection_index = int(starindex);
             }
         }
