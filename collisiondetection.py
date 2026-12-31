@@ -5,8 +5,9 @@ import math
 import re
 #endregion
 class CollisionDetection:
-    def __init__(self, pointslength):
+    def __init__(self, pointslength, LIGHTSPEED):
         self.pointslength = pointslength
+        self.LIGHTSPEED = LIGHTSPEED
 
         with open("collisionshader.txt", "r") as txt:
             self.collisionshader = txt.read()
@@ -91,8 +92,9 @@ class CollisionDetection:
             star_data[idx] = (i.currentposition, i.radius, i.velocity, i.mass)
         #endregion
         #region Update Buffers
+        print(self.LIGHTSPEED)
         self.device.queue.write_buffer(
-            self.deltaTimeBuf, 0, np.array([referenceFrameDT, 0.0, 0.0, 0.0], dtype=np.float32)
+            self.deltaTimeBuf, 0, np.array([referenceFrameDT, self.LIGHTSPEED, 0.0, 0.0], dtype=np.float32)
         )
         self.device.queue.write_buffer(self.stars_in_buf, 0, star_data)
         self.device.queue.write_buffer(

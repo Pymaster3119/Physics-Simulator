@@ -176,7 +176,7 @@ class Renderer:
             self.cameravelocity = [vx, vy, vz]
         else:
             raise Exception("One of the velocity strings is not correct: " + self.cameravelocity)
-        self.collisioncomputeshader = collisiondetection.CollisionDetection(len(self.points))
+        self.collisioncomputeshader = collisiondetection.CollisionDetection(len(self.points), LIGHTSPEED)
         self.pointsupdater = updatepoints.PointsUpdater(len(self.points), LIGHTSPEED)
         #endregion
         
@@ -482,8 +482,6 @@ class Renderer:
         metadata = []
 
         for idx1, i in enumerate(self.points):
-            if idx1 == 0:
-                print(i.history)
             for idx2 in range(len(i.history)):
                 j = i.history[idx2]
                 positions.append((j["position"][0].item(),j["position"][1].item(),j["position"][2].item(),j["start_time"]))
@@ -495,7 +493,6 @@ class Renderer:
         vel_data = vel_data.reshape((-1,4))
         meta_data = np.array(metadata, dtype=np.float32)
         meta_data = meta_data.reshape((-1,4))
-        print(vel_data)
 
         buf2 = glGenBuffers(1)
         glBindBuffer(GL_TEXTURE_BUFFER, buf2)
